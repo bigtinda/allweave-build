@@ -2,6 +2,10 @@ node_modules/
 .allweave/
 .pi-console/
 data/
+
+# Generated model catalog data is committed so CI can build offline.
+!packages/model/src/providers/data/
+!packages/model/src/providers/data/**
 dist/
 .artifacts/
 *.log

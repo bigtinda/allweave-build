@@ -6,6 +6,15 @@ data/
 # Generated model catalog data is committed so CI can build offline.
 !packages/model/src/providers/data/
 !packages/model/src/providers/data/**
+
+# Capacitor/Android build output
+apps/mobile/node_modules/
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/local.properties
+apps/mobile/android/app/src/main/assets/public/
+apps/mobile/android/app/src/main/assets/capacitor.config.json
 dist/
 .artifacts/
 *.log

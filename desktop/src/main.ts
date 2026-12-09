@@ -40,7 +40,9 @@ async function start(): Promise<void> {
 	const roots = await Promise.all((await readFile(config, "utf8")).replace(/^\uFEFF/u, "").split(/\r?\n/u).map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).map((path) => { if (path.includes(delimiter)) throw new Error("Workspace path contains a path-list separator"); return realpath(isAbsolute(path) ? path : join(root, path)); }));
 	port = await freePort();
 	// Give npm and tool subprocesses a real node.exe on PATH without storing a second runtime.
-	const node = app.isPackaged ? join(dirname(process.execPath), "node.exe") : process.execPath;
+	const node = app.isPackaged
+		? join(dirname(process.execPath), process.platform === "win32" ? "node.exe" : "node")
+		: process.execPath;
 	if (app.isPackaged && !existsSync(node)) {
 		try { await link(process.execPath, node); }
 		catch { await copyFile(process.execPath, node); }

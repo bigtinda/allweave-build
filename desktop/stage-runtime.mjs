@@ -9,8 +9,9 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,11 +23,14 @@ function argument(name, fallback) {
 	return index >= 0 ? args[index + 1] : fallback;
 }
 
+const platform = argument("--platform", "win32");
+if (platform !== "win32" && platform !== "linux") throw new Error(`Unsupported desktop platform: ${platform}`);
 const output = resolve(argument("--output", join(DESKTOP, "dist")));
 const staging = join(output, "installer-payload");
 const runtime = join(staging, "runtime");
-const electronVersion = "45.2.1";
-const binary = join(output, "electron", "AllWeaveBuild-win32-x64", "AllWeaveBuild.exe");
+const electronDirectory = platform === "linux" ? "electron-linux" : "electron";
+const executable = platform === "win32" ? "AllWeaveBuild.exe" : "AllWeaveBuild";
+const binary = join(output, electronDirectory, `AllWeaveBuild-${platform}-x64`, executable);
 const frontend = join(ROOT, "apps/web/dist/index.html");
 
 const broadDirectories = new Set([
@@ -95,6 +99,10 @@ const artifactDirectories = new Set([
 
 function fail(message) {
 	throw new Error(message);
+}
+
+function fileSha256(path) {
+	return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
 function run(command, commandArgs, options = {}) {
@@ -209,17 +217,32 @@ async function main() {
 		copiedDependencies.add(source);
 	}
 
-	await writeFile(
-		join(runtime, "npm.cmd"),
-		[
-			"@echo off",
-			"setlocal",
-			'set "ELECTRON_RUN_AS_NODE=1"',
-			'"%~dp0..\\shell\\AllWeaveBuild.exe" "%~dp0node_modules\\npm\\bin\\npm-cli.js" %*',
-			"exit /b %ERRORLEVEL%",
-			"",
-		].join("\r\n"),
-	);
+	if (platform === "win32") {
+		await writeFile(
+			join(runtime, "npm.cmd"),
+			[
+				"@echo off",
+				"setlocal",
+				'set "ELECTRON_RUN_AS_NODE=1"',
+				'"%~dp0..\\shell\\AllWeaveBuild.exe" "%~dp0node_modules\\npm\\bin\\npm-cli.js" %*',
+				"exit /b %ERRORLEVEL%",
+				"",
+			].join("\r\n"),
+		);
+	} else {
+		const npmLauncher = join(runtime, "npm");
+		await writeFile(
+			npmLauncher,
+			[
+				"#!/bin/sh",
+				"set -eu",
+				'DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)',
+				'ELECTRON_RUN_AS_NODE=1 "$DIR/../shell/AllWeaveBuild" "$DIR/node_modules/npm/bin/npm-cli.js" "$@"',
+				"",
+			].join("\n"),
+		);
+		await chmod(npmLauncher, 0o755);
+	}
 	await copyTree(npmPackage, join(runtime, "node_modules/npm"), { dependency: true });
 
 	await mkdir(join(staging, "workspaces"), { recursive: true });
@@ -234,9 +257,11 @@ async function main() {
 	await writeFile(
 		join(staging, "README.txt"),
 		[
-			"AllWeave Build - Windows desktop",
+			platform === "win32" ? "AllWeave Build - Windows desktop" : "AllWeave Build - Linux desktop",
 			"",
-			"Double-click shell/AllWeaveBuild.exe to open the desktop application. The program stores its sessions, model settings, and WebView data in the installation's data folder.",
+			platform === "win32"
+				? "Double-click shell/AllWeaveBuild.exe to open the desktop application. The program stores its sessions, model settings, and WebView data in the installation's data folder."
+				: "Run ./AllWeaveBuild or shell/AllWeaveBuild to open the desktop application. The program stores its sessions, model settings, and WebView data in the package's data folder.",
 			"",
 			"By default, the workspaces folder is authorized. Add one existing folder path per line to workspace-roots.txt to allow other projects. Relative paths are resolved from this folder. Restart the application after editing the file.",
 			"",
@@ -263,7 +288,9 @@ async function main() {
 	walk(staging);
 	for (const path of artifacts.sort((a, b) => b.length - a.length)) await rm(path, { recursive: true, force: true });
 	if (existsSync(join(staging, "data"))) fail(`refusing to package local data at ${join(staging, "data")}`);
-	if (existsSync(join(runtime, "node.exe"))) fail("packaging contains a duplicate Node runtime");
+	if (existsSync(join(runtime, platform === "win32" ? "node.exe" : "node"))) {
+		fail("packaging contains a duplicate Node runtime");
+	}
 	for (const entry of readdirSync(join(runtime, "packages"), { withFileTypes: true })) {
 		if (entry.isDirectory() && existsSync(join(runtime, "packages", entry.name, "dist"))) {
 			fail(`source SDK package contains redundant compiled output: ${entry.name}`);
@@ -272,6 +299,16 @@ async function main() {
 
 	const version = JSON.parse(await readFile(join(DESKTOP, "desktop.json"), "utf8")).version;
 	await writeFile(join(staging, "version.txt"), `${version}\n`);
+	if (platform === "linux") {
+		const launcher = join(staging, "AllWeaveBuild");
+		await writeFile(launcher, '#!/bin/sh\nexec "$(dirname "$0")/shell/AllWeaveBuild" "$@"\n');
+		await chmod(launcher, 0o755);
+		const archive = join(output, `AllWeaveBuild-${version}-linux-x64.tar.gz`);
+		run("tar", ["-czf", archive, "--transform", `s,^,AllWeaveBuild-${version}/,`, "-C", staging, "."]);
+		const hash = fileSha256(archive);
+		await writeFile(`${archive}.sha256`, `${hash}  ${basename(archive)}\n`);
+		console.log(`Linux archive: ${archive}\nSHA256: ${hash}`);
+	}
 	console.log(
 		`Installer payload staged: ${staging}\nIncluded ${workspaceNames.size} workspace packages and ${copiedDependencies.size} production dependency packages.\nExcluded ${artifacts.length} development/test artifact entries.`,
 	);

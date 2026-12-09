@@ -91,7 +91,7 @@ C03 暂缓：需覆盖模型与 MCP 秘密的凭据迁移、桌面主进程通�
 <a id="npm-inventory"></a>
 ## npm 依赖总表
 
-来源：根及 8 个工作区的 package.json，共 9 份声明；59 个外部包名，包含开发工具和根 override。版本为项目**声明值**，不代表本次升级或重新验证了运行行为。全部直接外部声明目前固定精确版本；内部 `@allweave/*` 属于本项目，不计入外部组件。
+来源：根、8 个工作区及 `apps/mobile` 的 package.json，共 10 份声明；62 个外部包名，包含开发工具和根 override。版本为项目**声明值**，不代表本次升级或重新验证了运行行为。全部直接外部声明目前固定精确版本；内部 `@allweave/*` 属于本项目，不计入外部组件。
 
 本表默认状态为“已声明”，产品入口已核实的组件另列在“已接入能力”中。表中“开发”来自 devDependencies 声明；Electron 实际随桌面产品分发，不能因此从运行时维护中排除。许可栏取本地锁文件/包元数据，只作为索引；完整 LICENSE/NOTICE 的适用条款优先。N 编号用于本次登记，后续保留已有编号，新组件追加，删除的组件标记“已移除”并保留记录。
 
@@ -157,6 +157,9 @@ C03 暂缓：需覆盖模型与 MCP 秘密的凭据迁移、桌面主进程通�
 | N57 | [@earendil-works/pi-ai](https://github.com/earendil-works/pi) | `1.8.0` | [Kernel](../packages/kernel/package.json) | Pi 消息、事件流类型与 `AssistantMessageEventStream`；不使用其供应商 transport | MIT |
 | N58 | [qrcode](https://github.com/soldair/node-qrcode) | `1.5.4` | [Web](../apps/web/package.json) | 手机配对链接二维码；只在设置页生成 data URL | MIT |
 | N59 | [@types/qrcode](https://github.com/DefinitelyTyped/DefinitelyTyped) | `1.5.6` | [Web](../apps/web/package.json)（开发） | qrcode 类型声明 | MIT |
+| N60 | [@capacitor/core](https://github.com/ionic-team/capacitor) | `9.1.1` | [Mobile](../apps/mobile/package.json) | Android WebView 壳的运行时桥接 | MIT |
+| N61 | [@capacitor/android](https://github.com/ionic-team/capacitor) | `9.1.1` | [Mobile](../apps/mobile/package.json) | Android 原生工程模板与 WebView 集成 | MIT |
+| N62 | [@capacitor/cli](https://github.com/ionic-team/capacitor) | `9.1.1` | [Mobile](../apps/mobile/package.json)（开发） | 生成和同步 Android 工程 | MIT |
 
 间接依赖不另抄一份容易失真的版本表：根 [package-lock.json](../package-lock.json) 是逐路径版本、来源与 integrity 的完整机器清单，本次包含 621 个 node_modules 路径条目，含嵌套/重复版本，并非相同数量的独立项目。更新任何直接组件时须审查其完整依赖树；发现需要单独跟踪的间接依赖时在本台账追加条目。protobufjs 已单列根 override；涉及 undici 时先读目标版本发布说明。不得手工修改锁文件中的版本或 integrity。
 
@@ -401,7 +404,7 @@ Electron 自带 autoUpdater 的 Windows Squirrel 路线与当前 NSIS 交付方�
 | 2026-11-18 | D01 / D02 | 已选定；未选安装版本 | SVG Maker Ink / Excalidraw | 仅记录方案，未实施 | 先确定宿主和依赖，再用假模型验证 | 实施前 |
 | 2026-11-18 | N01–N54 / X01–X11 | 当前声明 / 环境基线，未升级 | 9 份 manifest、锁文件、运行时及活动 workflows | 本次核对文档中的包名、版本、声明位置与本地链接；未运行产品测试 | 纳入唯一台账；旧文档仅保留索引 | 建议 2026-12，组件变更时同步 |
 | 2026-12-09 | Pi 内核 | 新增 `v1.8.0`（`867444aa`）；运行时 `pi-agent-core/pi-ai 1.8.0` | `earendil-works/pi` release tag；MIT；源码快照不含 `apps/` | `pi:vendor` 生成 3,696 文件/42.21 MiB 快照；`pi:verify` 树哈希通过；`pi:check` 运行时版本一致；kernel 49 项、server 定向 23 项测试通过 | 已接入 Pi 执行循环、基线、自动跟进脚本和每日工作流；会话/存储/审批仍由本项目维护 | 每日工作流；新 release 时提前 |
-| 2026-12-09 | 手机访问 / N58–N59 | 新增 qrcode 1.5.4、@types/qrcode 1.5.6 | 配对链接二维码；MIT | `remote-access` 新增 2 项测试通过，服务端全量 154/158；默认关闭、无密码文件 | 采用一次性配对 + Basic/Cookie 认证；移动 Web 优先，后续再评估原生壳 | 每次远程认证或手机布局变更时 |
+| 2026-12-09 | 手机访问 / N58–N62 | 新增 qrcode 1.5.4、@types/qrcode 1.5.6、Capacitor 9.1.1 | 配对二维码与 Android WebView 壳；MIT | `remote-access` 2 项测试通过；Linux 便携包本地启动并返回 health；Android 由 GitHub Actions 构建 debug APK | Linux 采用便携 tar.gz，Android 采用 Capacitor WebView；本机切换 Pi 内核与三端发布 | 每次远程认证、Android 模板或打包链变更时 |
 
 ### 2026-11-18：成熟组件替换结果
 

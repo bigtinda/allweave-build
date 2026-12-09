@@ -1,0 +1,17 @@
+{
+	"name": "@allweave/mobile",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"sync": "cap sync android",
+		"android:debug": "npm run sync && cd android && ./gradlew assembleDebug"
+	},
+	"dependencies": {
+		"@capacitor/android": "9.1.1",
+		"@capacitor/core": "9.1.1"
+	},
+	"devDependencies": {
+		"@capacitor/cli": "9.1.1"
+	}
+}

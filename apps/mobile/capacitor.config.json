@@ -1,0 +1,11 @@
+{
+	"appId": "com.allweave.build",
+	"appName": "Build",
+	"webDir": "www",
+	"bundledWebRuntime": false,
+	"server": {
+		"androidScheme": "http",
+		"cleartext": true,
+		"allowNavigation": ["*"]
+	}
+}

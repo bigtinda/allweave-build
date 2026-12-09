@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+		<meta name="theme-color" content="#0f1720" />
+		<title>Build · 连接主机</title>
+		<style>
+			:root {
+				color-scheme: light;
+				--ink: #202220;
+				--muted: #667085;
+				--paper: #fafaf8;
+				--line: #e1e4df;
+				--blue: #002fa7;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				min-height: 100vh;
+				display: grid;
+				place-items: center;
+				padding: 24px;
+				background:
+					radial-gradient(circle at 50% 0%, rgba(0, 47, 167, 0.12), transparent 45%),
+					var(--paper);
+				color: var(--ink);
+				font-family:
+					ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei",
+					sans-serif;
+			}
+			main {
+				width: min(440px, 100%);
+				padding: 28px;
+				border: 1px solid var(--line);
+				border-radius: 24px;
+				background: #fff;
+				box-shadow: 0 24px 60px rgba(16, 24, 40, 0.1);
+			}
+			.logo {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				margin-bottom: 24px;
+				font-weight: 700;
+			}
+			.logo span {
+				color: var(--muted);
+				font-weight: 500;
+			}
+			h1 {
+				margin: 0 0 8px;
+				font-size: 26px;
+				letter-spacing: -0.03em;
+			}
+			p {
+				margin: 0 0 20px;
+				color: var(--muted);
+				font-size: 14px;
+				line-height: 1.6;
+			}
+			label {
+				display: block;
+				margin-bottom: 8px;
+				color: var(--muted);
+				font-size: 12px;
+				font-weight: 700;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+			}
+			input {
+				width: 100%;
+				height: 48px;
+				padding: 0 14px;
+				border: 1px solid var(--line);
+				border-radius: 12px;
+				background: var(--paper);
+				color: var(--ink);
+				font: inherit;
+				outline: none;
+			}
+			input:focus {
+				border-color: var(--blue);
+				box-shadow: 0 0 0 3px rgba(0, 47, 167, 0.12);
+			}
+			button {
+				width: 100%;
+				height: 48px;
+				margin-top: 12px;
+				border: 0;
+				border-radius: 999px;
+				background: var(--blue);
+				color: #fff;
+				font: inherit;
+				font-weight: 650;
+				cursor: pointer;
+			}
+			button.secondary {
+				margin-top: 8px;
+				background: transparent;
+				color: var(--muted);
+				font-weight: 500;
+			}
+			.hint {
+				margin-top: 18px;
+				padding-top: 16px;
+				border-top: 1px solid var(--line);
+				font-size: 12px;
+			}
+			code {
+				font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+				font-size: 12px;
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<div class="logo">AllWeave Build <span>构序</span></div>
+			<h1>连接主机</h1>
+			<p>手机只负责查看和控制；会话、模型请求和文件操作仍在电脑上运行。</p>
+			<form id="connect">
+				<label for="server">主机地址或配对链接</label>
+				<input
+					id="server"
+					name="server"
+					type="url"
+					inputmode="url"
+					autocomplete="off"
+					placeholder="http://192.168.1.10:8787"
+					required
+				/>
+				<button type="submit">连接</button>
+				<button class="secondary" id="clear" type="button">清除已保存地址</button>
+			</form>
+			<p class="hint">
+				在电脑的“设置 → 手机访问”生成配对链接或二维码。也可以直接输入主机地址，例如
+				<code>http://192.168.1.10:8787</code>。手机与电脑需在同一局域网。
+			</p>
+		</main>
+		<script>
+			const form = document.getElementById("connect");
+			const input = document.getElementById("server");
+			const saved = localStorage.getItem("allweave.server");
+			if (saved) input.value = saved;
+			form.addEventListener("submit", (event) => {
+				event.preventDefault();
+				let value = input.value.trim();
+				if (!/^https?:\/\//i.test(value)) value = `http://${value}`;
+				try {
+					const url = new URL(value);
+					localStorage.setItem("allweave.server", url.toString());
+					location.href = url.toString();
+				} catch {
+					input.setCustomValidity("请输入有效的地址，例如 http://192.168.1.10:8787");
+					input.reportValidity();
+					input.setCustomValidity("");
+				}
+			});
+			document.getElementById("clear").addEventListener("click", () => {
+				localStorage.removeItem("allweave.server");
+				input.value = "";
+				input.focus();
+			});
+		</script>
+	</body>
+</html>

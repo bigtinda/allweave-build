@@ -35,20 +35,22 @@
 
 ## 快速开始
 
-平台范围：**仅 Windows x64**；macOS/Linux 不在当前路线图内。需要 Git 和 **Node.js 22.19 或更新版本**（推荐 24）。
+平台范围：**Windows x64、Linux x64 桌面**；Android 版本是同一局域网的远程控制客户端。需要 Git 和 **Node.js 22.19 或更新版本**（推荐 24）。
 
-```powershell
+```bash
 git clone https://github.com/bigtinda/allweave-build.git
 cd allweave-build
 npm ci --ignore-scripts
 npm run hydrate:model-data
-Copy-Item apps/server/.env.example .env
+cp apps/server/.env.example .env
 npm run dev:web
 ```
 
+Windows PowerShell 将 `cp` 换成 `Copy-Item` 即可。
+
 打开 **<http://127.0.0.1:5173>**，在“模型与设置”中配置供应商，然后选择项目目录并创建会话。请使用 `127.0.0.1`；本地服务校验 Host 与请求来源，`localhost` 不能直接替换。
 
-前端代码已清空等待重新设计，`npm run dev:web` 暂不可用；此阶段可用 `npm run dev --workspace=@allweave/server` 单独启动后端。
+前端由 Vite 构建；`npm run build:web` 生成 `apps/web/dist`，桌面安装包和移动 Web 共用同一套界面。
 
 Windows 安装包可从 [GitHub Releases](https://github.com/bigtinda/allweave-build/releases) 获取。安装包包含 Node.js、Electron 和工作台运行时；模型凭据仍需自行配置。
 
@@ -64,8 +66,8 @@ Windows 安装包可从 [GitHub Releases](https://github.com/bigtinda/allweave-b
 | 工具确认 | plan / ask / auto / full 四种访问模式 |
 | 原生工具 | read、write、edit、bash、grep、find、ls、browser |
 | 可选扩展 | MCP、工具沙箱、tool search、声明式 app plugins |
-| Windows 桌面 | Electron 封装本地服务，以原生窗口打开工作台 |
-| 手机访问 | 局域网配对链接/二维码，手机浏览器查看会话、发送消息和处理审批 |
+| Windows / Linux 桌面 | Electron 封装本地服务，以原生窗口打开工作台 |
+| 手机访问 | 局域网配对链接/二维码，手机浏览器或 Android APK 查看会话、发送消息和处理审批 |
 
 ## 架构
 

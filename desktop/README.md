@@ -34,6 +34,30 @@ makensis -DAPP_VERSION=<版本> -DPAYLOAD="$PWD/desktop/dist/installer-payload" 
 
 Linux 上 `installer.nsi` 的相对路径需要改成 `/`，可用临时副本处理。交叉构建不会在 Windows 上实际安装或启动，不能替代 `test-installer.ps1`。改动代码后先递增 `desktop.json` 版本，不要复用已交付版本。
 
+## Linux 桌面包
+
+Linux x64 使用同一套 Electron 运行时，输出便携 tar.gz：
+
+```bash
+npm run build:web
+node desktop/package-shell.mjs --platform linux --out desktop/dist/electron-linux
+node desktop/stage-runtime.mjs --platform linux --npm-package "$(npm root -g)/npm"
+```
+
+产物：`desktop/dist/AllWeaveBuild-<版本>-linux-x64.tar.gz` 和 `.sha256`。解压后运行 `./AllWeaveBuild` 或 `shell/AllWeaveBuild`。如果发行版限制了 Electron sandbox，需要启用用户命名空间或使用 `--no-sandbox` 启动。
+
+## Android
+
+Android 是远程控制客户端，不是独立 agent。工程位于 [`apps/mobile`](../apps/mobile)，使用 Capacitor WebView 连接 Windows/Linux 主机的 Build 服务。CI 使用 Java 21、Android SDK 构建 debug APK；正式分发前需要配置 release keystore。
+
+```bash
+cd apps/mobile
+npm ci
+npx cap sync android
+cd android
+./gradlew assembleDebug
+```
+
 ## 版本与升级
 
 桌面产品版本独立于内核版本。`desktop.json` 为版本来源，构建脚本同步 EXE 文件属性、安装包文件名、Windows 已安装应用版本和安装目录中的 `version.txt`。

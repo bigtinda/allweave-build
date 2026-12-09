@@ -1,18 +1,16 @@
-export function BuildMark({ className }: { className?: string }) {
+/**
+ * The Build mark: a geometric monoline B with a blue full stop.
+ * Paper-and-ink brand figure: three strokes, one accent dot, legible at 11px.
+ */
+export function BuildMark({ size = 16, className }: { size?: number; className?: string }) {
 	return (
-		<svg className={className} viewBox="0 0 240 120" fill="none" aria-hidden="true">
-			<path
-				d="M108 45C80 14 59 13 43 19C6 33 6 87 43 101C77 114 99 77 132 45C160 14 181 13 197 19C234 33 234 87 197 101C163 114 141 77 108 45"
-				stroke="currentColor"
-				strokeWidth="8"
-			/>
-			<path
-				d="M60 42L42 60L60 78M180 42L198 60L180 78"
-				stroke="currentColor"
-				strokeWidth="7"
-				strokeLinecap="round"
-				strokeLinejoin="round"
-			/>
+		<svg width={size} height={size} viewBox="0 0 32 32" className={className} role="img" aria-label="Build">
+			<g fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+				<path d="M8 6v20" />
+				<path d="M8 6h6.5a5 5 0 0 1 0 10H8" />
+				<path d="M8 16h7.5a5 5 0 0 1 0 10H8" />
+			</g>
+			<circle cx="24.6" cy="23.8" r="2.1" fill="#2F6FED" />
 		</svg>
 	);
 }

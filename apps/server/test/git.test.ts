@@ -17,6 +17,11 @@ test("Git panel stages exact paths, preserves other changes and validates commit
 		await writeFile(join(root, "other.txt"), "other\n");
 		let state = await gitChanges(await gitRoot(root));
 		assert.equal(state.files.length, 2);
+		assert.equal(
+			state.files.find((file) => file.path === "first file.txt")?.added,
+			1,
+			"an untracked file reports its line count",
+		);
 		assert.match((await gitDiff(root, "first file.txt", false)).text, /\+original/);
 		state = await changeGitIndex(root, "first file.txt", true, state.indexRevision);
 		assert.equal(state.files.find((file) => file.path === "other.txt")?.index, "?");
@@ -28,6 +33,8 @@ test("Git panel stages exact paths, preserves other changes and validates commit
 		await writeFile(join(root, "first file.txt"), "updated\n");
 		state = await gitChanges(root);
 		assert.match((await gitDiff(root, "first file.txt", false)).text, /-original[\s\S]*\+updated/);
+		const changed = state.files.find((file) => file.path === "first file.txt");
+		assert.deepEqual({ added: changed?.added, deleted: changed?.deleted }, { added: 1, deleted: 1 });
 		const revision = state.indexRevision;
 		state = await changeGitIndex(root, "first file.txt", true, revision);
 		await assert.rejects(commitGit(root, "stale", revision), /暂存区或分支已变化/);

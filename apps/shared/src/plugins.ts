@@ -6,6 +6,8 @@ export interface AppPluginField {
 	type: AppPluginFieldType;
 	required: boolean;
 	options?: string[];
+	/** Backfill for records written before this field existed; required for new required fields. */
+	default?: string | number | boolean;
 }
 
 export interface AppPluginView {

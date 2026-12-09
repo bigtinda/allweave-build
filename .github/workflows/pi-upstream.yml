@@ -1,0 +1,86 @@
+name: Pi upstream
+
+# Tracks the vendored Pi kernel baseline. Scheduled runs open or update a
+# single issue when a newer upstream release is available; push and pull
+# request runs only verify that vendor/pi-main still matches the baseline.
+
+on:
+  schedule:
+    # 02:17 UTC daily. The exact minute is arbitrary; avoid the top of the hour.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "vendor/pi-main/**"
+      - "docs/pi/pi-baseline.json"
+      - "docs/PI-UPSTREAM.md"
+      - "scripts/pi-upstream.mjs"
+      - ".github/workflows/pi-upstream.yml"
+  pull_request:
+    paths:
+      - "vendor/pi-main/**"
+      - "docs/pi/pi-baseline.json"
+      - "docs/PI-UPSTREAM.md"
+      - "scripts/pi-upstream.mjs"
+      - ".github/workflows/pi-upstream.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: pi-upstream-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+
+      - name: Verify vendor tree
+        run: node scripts/pi-upstream.mjs verify
+
+      - name: Check upstream release
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/pi-upstream.mjs check --github-output --markdown pi-update.md
+
+      - name: Report result
+        run: |
+          echo "baseline: ${{ steps.check.outputs.baseline_tag }}"
+          echo "latest:   ${{ steps.check.outputs.latest_tag }}"
+          echo "update:   ${{ steps.check.outputs.update_available }}"
+
+      - name: Open or update tracking issue
+        if: >-
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+          steps.check.outputs.update_available == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LATEST_TAG: ${{ steps.check.outputs.latest_tag }}
+        run: |
+          gh label create pi-upstream \
+            --description "Pi upstream kernel update" \
+            --color 1d76db \
+            --force
+          existing="$(gh issue list --label pi-upstream --state open --limit 1 --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file pi-update.md
+          else
+            gh issue create \
+              --title "Pi 上游内核更新: ${LATEST_TAG}" \
+              --body-file pi-update.md \
+              --label pi-upstream
+          fi

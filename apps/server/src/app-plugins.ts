@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
 import type {
+	AppPluginField,
 	AppPluginManifest,
 	AppPluginRecord,
 	AppPluginRegistry,
@@ -13,7 +14,13 @@ import { HttpError } from "./security.ts";
 const fieldId = z.string().regex(/^[a-z][a-z0-9_]{0,31}$/u);
 const fieldSchema = z.discriminatedUnion("type", [
 	z
-		.object({ id: fieldId, label: z.string().trim().min(1).max(60), type: z.literal("text"), required: z.boolean() })
+		.object({
+			id: fieldId,
+			label: z.string().trim().min(1).max(60),
+			type: z.literal("text"),
+			required: z.boolean(),
+			default: z.string().max(4000).optional(),
+		})
 		.strict(),
 	z
 		.object({
@@ -21,10 +28,20 @@ const fieldSchema = z.discriminatedUnion("type", [
 			label: z.string().trim().min(1).max(60),
 			type: z.literal("number"),
 			required: z.boolean(),
+			default: z.number().finite().optional(),
 		})
 		.strict(),
 	z
-		.object({ id: fieldId, label: z.string().trim().min(1).max(60), type: z.literal("date"), required: z.boolean() })
+		.object({
+			id: fieldId,
+			label: z.string().trim().min(1).max(60),
+			type: z.literal("date"),
+			required: z.boolean(),
+			default: z
+				.string()
+				.regex(/^\d{4}-\d{2}-\d{2}$/u)
+				.optional(),
+		})
 		.strict(),
 	z
 		.object({
@@ -32,6 +49,7 @@ const fieldSchema = z.discriminatedUnion("type", [
 			label: z.string().trim().min(1).max(60),
 			type: z.literal("boolean"),
 			required: z.boolean(),
+			default: z.boolean().optional(),
 		})
 		.strict(),
 	z
@@ -41,6 +59,7 @@ const fieldSchema = z.discriminatedUnion("type", [
 			type: z.literal("select"),
 			required: z.boolean(),
 			options: z.array(z.string().trim().min(1).max(80)).min(1).max(30),
+			default: z.string().trim().min(1).max(80).optional(),
 		})
 		.strict(),
 ]);
@@ -85,6 +104,9 @@ const manifestSchema = z
 		for (const field of manifest.fields) {
 			if (fieldIds.has(field.id)) context.addIssue({ code: "custom", message: `Duplicate field id: ${field.id}` });
 			fieldIds.add(field.id);
+			if (field.type === "select" && field.default !== undefined && !field.options.includes(field.default)) {
+				context.addIssue({ code: "custom", message: `Field ${field.id} default is not one of its options` });
+			}
 		}
 		const viewIds = new Set<string>();
 		for (const view of manifest.views) {
@@ -118,6 +140,18 @@ const recordSchema = z
 	})
 	.strict();
 
+const bundleSchema = z
+	.object({
+		bundleVersion: z.literal(1),
+		manifest: z.unknown(),
+		records: z.array(recordSchema).max(5000).default([]),
+	})
+	.strict()
+	.transform((bundle) => ({
+		...bundle,
+		manifest: manifestSchema.parse(bundle.manifest),
+	}));
+
 interface RegistryFile {
 	revision: number;
 	plugins: InstalledAppPlugin[];
@@ -127,6 +161,22 @@ function isMissing(error: unknown): boolean {
 	return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
+function fieldValueProblem(
+	field: AppPluginField,
+	value: unknown,
+	options: { lenientSelect?: boolean } = {},
+): string | undefined {
+	if (field.type === "text") return typeof value === "string" && value.length <= 4000 ? undefined : "text";
+	if (field.type === "number") return typeof value === "number" && Number.isFinite(value) ? undefined : "number";
+	if (field.type === "boolean") return typeof value === "boolean" ? undefined : "boolean";
+	if (field.type === "date")
+		return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value) ? undefined : "date";
+	if (typeof value !== "string") return "select";
+	// Reads stay lenient so an option removed by an upgrade does not erase old values.
+	return options.lenientSelect || (field.options ?? []).includes(value) ? undefined : "select";
+}
+
+/** Validate record input for a write; unknown fields are rejected. */
 function validateValues(manifest: AppPluginManifest, input: unknown): Record<string, string | number | boolean> {
 	if (typeof input !== "object" || input === null || Array.isArray(input))
 		throw new HttpError(400, "插件数据必须是对象");
@@ -139,18 +189,37 @@ function validateValues(manifest: AppPluginManifest, input: unknown): Record<str
 	for (const field of manifest.fields) {
 		const value = values[field.id];
 		if (value === undefined || value === null || value === "") {
-			if (field.required) throw new HttpError(400, `${field.label} 为必填项`);
+			if (field.required) {
+				if (field.default !== undefined) normalized[field.id] = field.default;
+				else throw new HttpError(400, `${field.label} 为必填项`);
+			}
 			continue;
 		}
-		if (field.type === "text" && typeof value === "string" && value.length <= 4000) normalized[field.id] = value;
-		else if (field.type === "number" && typeof value === "number" && Number.isFinite(value))
-			normalized[field.id] = value;
-		else if (field.type === "boolean" && typeof value === "boolean") normalized[field.id] = value;
-		else if (field.type === "date" && typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/u.test(value)) {
-			normalized[field.id] = value;
-		} else if (field.type === "select" && typeof value === "string" && (field.options ?? []).includes(value)) {
-			normalized[field.id] = value;
-		} else throw new HttpError(400, `${field.label} 的值与字段类型不匹配`);
+		if (fieldValueProblem(field, value) !== undefined) {
+			throw new HttpError(400, `${field.label} 的值与字段类型不匹配`);
+		}
+		normalized[field.id] = value as string | number | boolean;
+	}
+	return normalized;
+}
+
+/**
+ * Normalize stored values against the current manifest. Fields removed from the
+ * manifest keep their old value in the file but are not returned; new required
+ * fields fall back to their declared default so old records stay readable.
+ */
+function normalizeStoredValues(
+	manifest: AppPluginManifest,
+	values: Record<string, string | number | boolean>,
+): Record<string, string | number | boolean> {
+	const normalized: Record<string, string | number | boolean> = {};
+	for (const field of manifest.fields) {
+		const value = values[field.id];
+		if (value === undefined) {
+			if (field.default !== undefined) normalized[field.id] = field.default;
+			continue;
+		}
+		if (fieldValueProblem(field, value, { lenientSelect: true }) === undefined) normalized[field.id] = value;
 	}
 	return normalized;
 }
@@ -162,19 +231,6 @@ function compareVersions(left: string, right: string): number {
 		if (leftParts[index] !== rightParts[index]) return leftParts[index] - rightParts[index];
 	}
 	return 0;
-}
-
-function hasCompatibleFields(current: AppPluginManifest, next: AppPluginManifest): boolean {
-	const shape = (manifest: AppPluginManifest) =>
-		manifest.fields
-			.map((field) => ({
-				id: field.id,
-				type: field.type,
-				required: field.required,
-				options: field.type === "select" ? field.options : undefined,
-			}))
-			.sort((left, right) => left.id.localeCompare(right.id));
-	return JSON.stringify(shape(current)) === JSON.stringify(shape(next));
 }
 
 export function parseAppPluginManifest(content: string): AppPluginManifest {
@@ -190,16 +246,58 @@ export function parseAppPluginManifest(content: string): AppPluginManifest {
 	return result.data;
 }
 
+export type PluginAuditAction = "install" | "enable" | "disable" | "remove" | "export" | "import";
+
+export interface PluginAuditEntry {
+	timestamp: string;
+	action: PluginAuditAction;
+	pluginId: string;
+	detail?: string;
+}
+
 export class AppPluginManager {
 	private directory: string;
 	private recordsDirectory: string;
 	private registryPath: string;
+	private auditPath: string;
 	private mutations = new Map<string, Promise<void>>();
 
 	constructor(directory: string) {
 		this.directory = join(directory, "plugins");
 		this.recordsDirectory = join(directory, "plugin-data");
 		this.registryPath = join(this.directory, "registry.json");
+		this.auditPath = join(this.directory, "audit.jsonl");
+	}
+
+	/** Append one audit record; a failure to write must not block the action. */
+	private async audit(action: PluginAuditAction, pluginId: string, detail?: string): Promise<void> {
+		const entry: PluginAuditEntry = {
+			timestamp: new Date().toISOString(),
+			action,
+			pluginId,
+			...(detail ? { detail } : {}),
+		};
+		try {
+			await mkdir(this.directory, { recursive: true });
+			await appendFile(this.auditPath, `${JSON.stringify(entry)}\n`, { encoding: "utf8", mode: 0o600 });
+		} catch {
+			// Auditing is best effort; the lifecycle action already succeeded.
+		}
+	}
+
+	/** Newest audit entries first. */
+	async auditLog(limit = 200): Promise<PluginAuditEntry[]> {
+		const content = await readFile(this.auditPath, "utf8").catch(() => "");
+		const entries: PluginAuditEntry[] = [];
+		for (const line of content.split("\n")) {
+			if (!line.trim()) continue;
+			try {
+				entries.push(JSON.parse(line) as PluginAuditEntry);
+			} catch {
+				// Ignore a torn line rather than failing the read.
+			}
+		}
+		return entries.reverse().slice(0, Math.max(1, limit));
 	}
 
 	async list(): Promise<AppPluginRegistry> {
@@ -245,7 +343,7 @@ export class AppPluginManager {
 		const digest = createHash("sha256").update(serialized).digest("hex");
 		const installedAt = new Date().toISOString();
 		const releasePath = join(this.directory, "releases", manifest.id, digest, "plugin.json");
-		return this.mutateRegistry(async (registry) => {
+		const installed = await this.mutateRegistry(async (registry) => {
 			const current = registry.plugins.find((entry) => entry.manifest.id === manifest.id);
 			if (current && current.digest === digest) {
 				if (!current.enabled) {
@@ -262,6 +360,8 @@ export class AppPluginManager {
 			registry.revision += 1;
 			return { ...next };
 		});
+		await this.audit("install", manifest.id, `version ${manifest.version}`);
+		return installed;
 	}
 
 	private assertUpdateCompatible(current: InstalledAppPlugin | undefined, manifest: AppPluginManifest): void {
@@ -269,24 +369,38 @@ export class AppPluginManager {
 		if (compareVersions(manifest.version, current.manifest.version) <= 0) {
 			throw new HttpError(409, "插件更新版本必须高于当前版本");
 		}
-		if (!hasCompatibleFields(current.manifest, manifest)) {
-			throw new HttpError(
-				409,
-				"此版本修改了数据字段；当前版本尚不支持字段迁移，请保持字段 ID、类型、必填状态和选项不变",
-			);
+		const previous = new Map(current.manifest.fields.map((field) => [field.id, field] as const));
+		for (const field of manifest.fields) {
+			const before = previous.get(field.id);
+			if (!before) {
+				// A new required field must carry a default, otherwise old records cannot be read.
+				if (field.required && field.default === undefined) {
+					throw new HttpError(409, `新增必填字段 ${field.label} 必须提供默认值，否则旧记录无法迁移`);
+				}
+				continue;
+			}
+			if (before.type !== field.type) {
+				throw new HttpError(409, `字段 ${field.label} 的类型不能修改（${before.type} → ${field.type}）`);
+			}
+			if (!before.required && field.required && field.default === undefined) {
+				throw new HttpError(409, `字段 ${field.label} 变为必填时必须提供默认值`);
+			}
 		}
+		// Removed fields are allowed: stored values stay in the file but are no longer returned.
 	}
 
 	async setEnabled(pluginId: string, enabled: boolean): Promise<InstalledAppPlugin> {
-		return this.mutateRegistry((registry) => {
-			const plugin = registry.plugins.find((entry) => entry.manifest.id === pluginId);
-			if (!plugin) throw new HttpError(404, "未找到应用插件");
-			if (plugin.enabled !== enabled) {
-				plugin.enabled = enabled;
+		const plugin = await this.mutateRegistry((registry) => {
+			const entry = registry.plugins.find((candidate) => candidate.manifest.id === pluginId);
+			if (!entry) throw new HttpError(404, "未找到应用插件");
+			if (entry.enabled !== enabled) {
+				entry.enabled = enabled;
 				registry.revision += 1;
 			}
-			return { ...plugin };
+			return { ...entry };
 		});
+		await this.audit(enabled ? "enable" : "disable", pluginId);
+		return plugin;
 	}
 
 	async remove(pluginId: string): Promise<void> {
@@ -296,6 +410,7 @@ export class AppPluginManager {
 			registry.plugins.splice(index, 1);
 			registry.revision += 1;
 		});
+		await this.audit("remove", pluginId);
 	}
 
 	async getManifest(pluginId: string): Promise<AppPluginManifest> {
@@ -309,6 +424,48 @@ export class AppPluginManager {
 	async listRecords(pluginId: string, workspaceId: string): Promise<AppPluginRecord[]> {
 		const manifest = await this.getManifest(pluginId);
 		return this.readRecords(pluginId, workspaceId, manifest);
+	}
+
+	/** Portable plugin bundle: the manifest plus the records of one workspace. */
+	async exportBundle(
+		pluginId: string,
+		workspaceId: string,
+	): Promise<{ bundleVersion: 1; manifest: AppPluginManifest; records: AppPluginRecord[] }> {
+		const manifest = await this.getManifest(pluginId);
+		const records = await this.readRecords(pluginId, workspaceId, manifest);
+		await this.audit("export", pluginId, `${records.length} record(s) from ${workspaceId}`);
+		return { bundleVersion: 1, manifest, records };
+	}
+
+	/**
+	 * Install or upgrade a plugin from an exported bundle and copy its records
+	 * into the target workspace. Unknown record ids are added; existing ids are
+	 * updated, so importing the same bundle twice is safe.
+	 */
+	async importBundle(workspaceId: string, input: unknown): Promise<{ plugin: InstalledAppPlugin; imported: number }> {
+		const parsed = bundleSchema.safeParse(input);
+		if (!parsed.success) {
+			throw new HttpError(400, `插件包格式无效：${parsed.error.issues.map((issue) => issue.message).join("; ")}`);
+		}
+		const bundle = parsed.data;
+		const plugin = await this.install(bundle.manifest);
+		let imported = 0;
+		await this.mutateRecords(bundle.manifest.id, workspaceId, async (records) => {
+			const byId = new Map(records.map((record, index) => [record.id, index] as const));
+			for (const record of bundle.records) {
+				const index = byId.get(record.id);
+				if (index === undefined) {
+					byId.set(record.id, records.length);
+					records.push(record);
+				} else {
+					records[index] = record;
+				}
+				imported += 1;
+			}
+			return imported;
+		});
+		await this.audit("import", bundle.manifest.id, `${imported} record(s) into ${workspaceId}`);
+		return { plugin, imported };
 	}
 
 	async createRecord(pluginId: string, workspaceId: string, input: unknown): Promise<AppPluginRecord> {
@@ -414,7 +571,7 @@ export class AppPluginManager {
 		const result = z.array(recordSchema).max(5000).safeParse(parsed);
 		if (!result.success) throw new HttpError(500, "插件工作区数据格式无效");
 		for (const record of result.data) {
-			record.values = validateValues(manifest, record.values);
+			record.values = normalizeStoredValues(manifest, record.values);
 		}
 		return result.data;
 	}

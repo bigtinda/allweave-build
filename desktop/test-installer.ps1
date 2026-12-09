@@ -4,22 +4,31 @@ $ErrorActionPreference = "Stop"
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
 $appKey = "HKCU:/Software/AllWeave/Build"
 $uninstallKey = "HKCU:/Software/Microsoft/Windows/CurrentVersion/Uninstall/AllWeaveBuild"
+# Must match PRODUCT_NAME / SHORTCUT_NAME in installer.nsi and productName in desktop.json.
+$productName = "Build"
 $shortcuts = @(
-	(Join-Path ([Environment]::GetFolderPath('Desktop')) "AllWeave Build.lnk"),
-	(Join-Path ([Environment]::GetFolderPath('Programs')) "AllWeave Build.lnk")
+	(Join-Path ([Environment]::GetFolderPath('Desktop')) "$productName.lnk"),
+	(Join-Path ([Environment]::GetFolderPath('Programs')) "$productName.lnk")
 )
+# Windows reports four-part file versions; the release version has three.
+function Get-ReleaseVersion([string]$version) {
+	$parts = $version.Trim().Split('.')
+	if ($parts.Count -lt 3) { throw "Unexpected version format: $version" }
+	return ($parts[0..2] -join '.')
+}
 if ((Test-Path $appKey) -or (Test-Path $uninstallKey) -or @($shortcuts | Where-Object { Test-Path -LiteralPath $_ }).Count) {
-	throw "Run installer smoke tests on a user profile without an existing AllWeave Build installation or shortcuts."
+	throw "Run installer smoke tests on a user profile without an existing $productName installation or shortcuts."
 }
 $fixture = Join-Path ([IO.Path]::GetTempPath()) ("AllWeave 安装测试 " + [guid]::NewGuid().ToString("N"))
-$backend = $null
+$application = $null
 try {
 	$setup = Start-Process -FilePath $Installer -ArgumentList @('/S', "/D=$fixture") -PassThru -Wait -WindowStyle Hidden
 	if ($setup.ExitCode -ne 0) { throw "Initial installation failed: $($setup.ExitCode)" }
 	Write-Output "Initial installation completed."
 	$installedVersion = (Get-Content -LiteralPath (Join-Path $fixture "version.txt") -Raw).Trim()
 	if ((Get-ItemProperty $uninstallKey).DisplayVersion -ne $installedVersion) { throw "Installed version differs from registry." }
-	if ((Get-Item -LiteralPath $Installer).VersionInfo.ProductVersion -ne $installedVersion) { throw "Installer version differs from installed version." }
+	if ((Get-ReleaseVersion (Get-Item -LiteralPath $Installer).VersionInfo.ProductVersion) -ne $installedVersion) { throw "Installer version differs from installed version." }
+	if ((Get-ItemProperty $uninstallKey).DisplayName -ne $productName) { throw "Display name differs from the product name." }
 	$expectedUninstall = '"' + (Join-Path $fixture "Uninstall.exe") + '"'
 	if ((Get-ItemProperty $uninstallKey).UninstallString -ne $expectedUninstall) { throw "Windows uninstall command is invalid." }
 	foreach ($shortcut in $shortcuts) {
@@ -30,11 +39,14 @@ try {
 	[IO.File]::WriteAllText((Join-Path $fixture "workspaces/project.txt"), "preserve user project")
 	$roots = "# preserve custom workspace configuration`nworkspaces`n"
 	[IO.File]::WriteAllText((Join-Path $fixture "workspace-roots.txt"), $roots)
-	[IO.File]::WriteAllText((Join-Path $fixture "runtime/stale-file.txt"), "remove obsolete runtime")
+	New-Item -ItemType Directory -Path (Join-Path $fixture "runtime") -Force | Out-Null
+	[IO.File]::WriteAllText((Join-Path $fixture "runtime/stale-file.txt"), "remove obsolete Node runtime")
 	Set-ItemProperty $uninstallKey -Name DisplayVersion -Value "0.0.1"
 	$setup = Start-Process -FilePath $Installer -ArgumentList '/S' -PassThru -Wait -WindowStyle Hidden
 	if ($setup.ExitCode -ne 0) { throw "Upgrade failed: $($setup.ExitCode)" }
 	if (Test-Path -LiteralPath (Join-Path $fixture "runtime/stale-file.txt")) { throw "Upgrade retained obsolete runtime files." }
+	if (-not (Test-Path -LiteralPath (Join-Path $fixture "shell/AllWeaveBuild.exe"))) { throw "Upgrade did not install the shared Electron runtime." }
+	if (Test-Path -LiteralPath (Join-Path $fixture "runtime/node.exe")) { throw "Upgrade retained a duplicate Node runtime." }
 	if ([IO.File]::ReadAllText((Join-Path $fixture "workspace-roots.txt")) -ne $roots) { throw "Upgrade overwrote workspace configuration." }
 	Write-Output "Upgrade and workspace preservation passed."
 	Set-ItemProperty $uninstallKey -Name DisplayVersion -Value "65535.0.0"
@@ -42,50 +54,35 @@ try {
 	if ($setup.ExitCode -eq 0) { throw "Downgrade was accepted." }
 	Set-ItemProperty $uninstallKey -Name DisplayVersion -Value $installedVersion
 	Write-Output "Downgrade rejection passed."
+
+	$application = Start-Process -FilePath (Join-Path $fixture "shell/AllWeaveBuild.exe") -PassThru -WindowStyle Hidden
+	$database = Join-Path $fixture "data/console.sqlite"
+	$deadline = [DateTime]::UtcNow.AddSeconds(180)
+	while ([DateTime]::UtcNow -lt $deadline -and -not (Test-Path -LiteralPath $database)) {
+		if ($application.HasExited) { throw "Desktop application exited during startup: $($application.ExitCode)" }
+		Start-Sleep -Milliseconds 250
+	}
+	if (-not (Test-Path -LiteralPath $database)) { throw "Desktop service did not initialize its database." }
+	if (-not (Test-Path -LiteralPath (Join-Path $fixture "shell/node.exe"))) {
+		throw "The installed application did not initialize its shared Node runtime."
+	}
+	$application.CloseMainWindow() | Out-Null
+	if (-not $application.WaitForExit(10000)) {
+		& taskkill.exe /PID $application.Id /T /F | Out-Null
+		$application.WaitForExit()
+	}
+	$application.Dispose()
+	$application = $null
+	Write-Output "Desktop startup and bundled Node runtime checks passed."
+
 	# Hold the executable open as Windows does while it is running.
-	$lock = [IO.File]::Open((Join-Path $fixture "AllWeaveBuild.exe"), 'Open', 'Read', 'Read')
+	$lock = [IO.File]::Open((Join-Path $fixture "shell/AllWeaveBuild.exe"), 'Open', 'Read', 'Read')
 	try {
 		$setup = Start-Process -FilePath $Installer -ArgumentList '/S' -PassThru -Wait -WindowStyle Hidden
 		if ($setup.ExitCode -eq 0) { throw "Upgrade ignored the running application lock." }
 	} finally { $lock.Dispose() }
 	Write-Output "Running application rejection passed."
 
-	$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
-	$listener.Start()
-	$port = $listener.LocalEndpoint.Port
-	$listener.Stop()
-	$start = [Diagnostics.ProcessStartInfo]::new((Join-Path $fixture "runtime/node.exe"))
-	$start.WorkingDirectory = Join-Path $fixture "runtime"
-	$start.UseShellExecute = $false
-	$start.CreateNoWindow = $true
-	$start.ArgumentList.Add('--import')
-	$start.ArgumentList.Add('./packages/coding-agent/src/experimental/source-resolver.ts')
-	$start.ArgumentList.Add('./apps/server/src/main.ts')
-	$start.Environment['PI_CONSOLE_PORT'] = [string]$port
-	$start.Environment['PI_CONSOLE_DESKTOP'] = '1'
-	$start.Environment['PI_CONSOLE_DATA_DIR'] = Join-Path $fixture "data"
-	$start.Environment['PI_CODING_AGENT_DIR'] = Join-Path $fixture "data/agent"
-	$start.Environment['PI_CONSOLE_ROOTS'] = Join-Path $fixture "workspaces"
-	$backend = [Diagnostics.Process]::Start($start)
-	Write-Output "Installed backend started."
-	$origin = "http://127.0.0.1:$port"
-	$ready = $false
-	$deadline = [DateTime]::UtcNow.AddSeconds(180)
-	while ([DateTime]::UtcNow -lt $deadline) {
-		if ($backend.HasExited) { throw "Installed backend exited: $($backend.ExitCode)" }
-		try {
-			$response = Invoke-WebRequest "$origin/api/health" -Headers @{ Origin = $origin } -TimeoutSec 2
-			if ($response.StatusCode -eq 200) { $ready = $true; break }
-		} catch { Start-Sleep -Milliseconds 300 }
-	}
-	if (-not $ready) { throw "Installed backend did not become healthy." }
-	$page = Invoke-WebRequest $origin -Headers @{ Origin = $origin } -TimeoutSec 10
-	if ($page.Content -notmatch '<div id="root">') { throw "Installed frontend is missing." }
-	Write-Output "Installed backend health and frontend passed."
-	$backend.Kill($true)
-	$backend.WaitForExit()
-	$backend.Dispose()
-	$backend = $null
 	$uninstaller = Join-Path $fixture "Uninstall.exe"
 	$uninstall = Start-Process -FilePath $uninstaller -ArgumentList @('/S', "_?=$fixture") -PassThru -Wait -WindowStyle Hidden
 	if ($uninstall.ExitCode -ne 0) { throw "Uninstall failed: $($uninstall.ExitCode)" }
@@ -93,13 +90,20 @@ try {
 		if (-not (Test-Path -LiteralPath (Join-Path $fixture $path))) { throw "User data was removed: $path" }
 	}
 	if ((Test-Path $appKey) -or (Test-Path $uninstallKey)) { throw "Uninstall retained registration." }
-	if (Test-Path -LiteralPath (Join-Path $fixture "runtime")) { throw "Uninstall retained runtime." }
-	Write-Output "Installer tests passed: install, upgrade, data retention, downgrade/running-app rejection, backend/frontend startup and uninstall; Chinese paths with spaces."
+	if (Test-Path -LiteralPath (Join-Path $fixture "runtime")) { throw "Uninstall retained the former Node runtime." }
+	Write-Output "Installer tests passed: install, Node service startup, upgrade, data retention, downgrade/running-app rejection and uninstall; Chinese paths with spaces."
 } catch {
 	Write-Error $_ -ErrorAction Continue
 	throw
 } finally {
-	if ($backend -and -not $backend.HasExited) { $backend.Kill($true); $backend.WaitForExit() }
+	if ($application -and -not $application.HasExited) {
+		$application.CloseMainWindow() | Out-Null
+		if (-not $application.WaitForExit(10000)) {
+			& taskkill.exe /PID $application.Id /T /F | Out-Null
+			$application.WaitForExit()
+		}
+		$application.Dispose()
+	}
 	$registeredPath = (Get-ItemProperty $appKey -ErrorAction SilentlyContinue).InstallLocation
 	if ($registeredPath -eq $fixture -and (Test-Path -LiteralPath (Join-Path $fixture "Uninstall.exe"))) {
 		Start-Process -FilePath (Join-Path $fixture "Uninstall.exe") -ArgumentList @('/S', "_?=$fixture") -Wait -WindowStyle Hidden

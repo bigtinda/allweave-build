@@ -1,0 +1,70 @@
+/*
+ * Paper & Ink design tokens.
+ * One accent blue, black primary actions, white cards on a light paper page.
+ * Guide: design-template/README.md
+ */
+:root {
+	/* Paper, ink, lines */
+	--bg: #f5f5f5;
+	--bg-rail: #efeff1;
+	--bg-hover: #e9e9ec;
+	--surface: #ffffff;
+	--surface-muted: #ededef;
+	--line: #e8e8ea;
+	--line-strong: #d7d7db;
+	--line-faint: #f0f0f2;
+	--text: #111113;
+	--text-2: #6b6b70;
+	--text-3: #8e8e94;
+	--text-4: #b4b4ba;
+
+	/* Single accent */
+	--blue: #2f6fed;
+	--blue-hover: #2860d4;
+	--blue-active: #2152b8;
+	--blue-soft: #e8f0fe;
+	--blue-mid: #c7dcfd;
+	--blue-info: #2f6fed;
+
+	/* Status */
+	--danger: #b3261e;
+	--danger-hover: #8c1d18;
+	--danger-soft: #fce8e7;
+	--warn: #8a5a00;
+	--warn-soft: #fbf3e4;
+	--ok: #1d7f4f;
+	--ok-soft: #eef7f1;
+
+	/* Shapes: outer cards 24, inner surfaces 16, inputs 12, buttons full */
+	--radius-sm: 8px;
+	--radius: 12px;
+	--radius-md: 12px;
+	--radius-lg: 16px;
+	--radius-xl: 20px;
+	--radius-card: 24px;
+	--radius-pill: 999px;
+
+	/* Type */
+	--font-sans: "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "MiSans", system-ui, sans-serif;
+	--font-serif: Georgia, "Noto Serif SC", "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+	--font-mono: "JetBrains Mono", "Cascadia Code", "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+
+	/* Elevation: still cards stay flat; only floating layers get a shadow */
+	--shadow-card: none;
+	--shadow-pop: 0 8px 24px rgba(17, 17, 19, 0.08), 0 1px 2px rgba(17, 17, 19, 0.05);
+	--shadow-modal: 0 24px 64px rgba(17, 17, 19, 0.16), 0 2px 8px rgba(17, 17, 19, 0.06);
+
+	/* Motion */
+	--dur-instant: 80ms;
+	--dur-fast: 120ms;
+	--dur-base: 180ms;
+	--dur-slow: 240ms;
+	--dur-long: 320ms;
+	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
+	--ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+	--ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+
+	/* Shell */
+	--topbar-h: 64px;
+	--body-h: calc(100vh - var(--topbar-h) - 1px);
+}

@@ -1,0 +1,7 @@
+{
+	"name": "allweave-build",
+	"author": "Build contributors",
+	"productName": "Build",
+	"version": "2.1.13",
+	"main": "main.cjs"
+}

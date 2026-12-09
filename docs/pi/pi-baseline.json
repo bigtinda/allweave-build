@@ -1,0 +1,115 @@
+{
+  "formatVersion": 1,
+  "generatedAt": "2026-12-09T07:47:48.604Z",
+  "generatedBy": {
+    "node": "v24.22.3"
+  },
+  "source": {
+    "repository": "git+https://github.com/earendil-works/pi.git",
+    "release": {
+      "tag": "v1.8.0",
+      "commit": "867444aa64f64a5dd69efe74a620530fa5fd37ea",
+      "commitDate": "2026-12-03T13:12:46+01:00"
+    },
+    "rootPackage": {
+      "name": "pi-monorepo",
+      "version": "0.0.3"
+    },
+    "kernelPackage": {
+      "name": "@earendil-works/pi-agent-core",
+      "version": "1.8.0"
+    },
+    "nodeEngine": ">=22.19.0",
+    "packageCount": 12,
+    "packages": [
+      {
+        "name": "@earendil-works/chord",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-agent-core",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-ai",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-codemode",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-coding-agent",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-durable",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-env",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-evals",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-mcp",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-schema",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-telemetry",
+        "version": "1.8.0"
+      },
+      {
+        "name": "@earendil-works/pi-tui",
+        "version": "1.8.0"
+      }
+    ],
+    "packageLockSha256": "ad886994ae87ed5c149e19d420caeb35de46df972627d2b56f7dbf64e18e755f",
+    "packageLockLockfileVersion": 3,
+    "scope": {
+      "files": [
+        ".gitattributes",
+        ".gitignore",
+        ".npmrc",
+        "AGENTS.md",
+        "CONTRIBUTING.md",
+        "LICENSE",
+        "README.md",
+        "SECURITY.md",
+        "biome.json",
+        "package-lock.json",
+        "package.json",
+        "pi-test.bat",
+        "pi-test.ps1",
+        "pi-test.sh",
+        "test.sh",
+        "tsconfig.base.json",
+        "tsconfig.json",
+        "vitest.base.ts"
+      ],
+      "directories": [
+        ".github",
+        ".pi",
+        "docs",
+        "packages",
+        "scripts"
+      ],
+      "excluded": [
+        "apps"
+      ]
+    },
+    "treeHash": {
+      "algorithm": "sha256(path + NUL + file bytes + NUL for each relative path in sorted order)",
+      "fileCount": 3696,
+      "sha256": "973978d20996463a498c6832f041261186c5fd0170d8d80cc32311ba7a578e2b",
+      "totalBytes": 44259295
+    }
+  }
+}

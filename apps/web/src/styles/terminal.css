@@ -1,0 +1,556 @@
+/* Terminal view ----------------------------------------------------- */
+.terminal-view {
+	--left-w: 296px;
+	--right-w: 322px;
+	position: relative;
+	display: grid;
+	grid-template-columns: var(--left-w) minmax(0, 1fr) var(--right-w);
+	height: 100%;
+	min-height: 0;
+}
+
+.task-rail {
+	display: flex;
+	flex-direction: column;
+	grid-column: 1;
+	min-height: 0;
+	background: var(--bg);
+	border-right: 1px solid var(--line);
+}
+
+.task-rail__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex: none;
+	height: 44px;
+	padding: 0 14px;
+}
+
+.task-rail__title {
+	display: flex;
+	align-items: baseline;
+	gap: 7px;
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.task-rail__count {
+	color: var(--text-3);
+	font-size: 11px;
+	font-weight: 400;
+}
+
+.task-rail__actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.task-rail__actions .link {
+	font-size: 10px;
+	white-space: nowrap;
+}
+
+.task-rail__actions .link:disabled {
+	color: var(--text-4);
+	text-decoration: none;
+	cursor: default;
+}
+
+.task-rail__list {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.task-group__head {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	height: 26px;
+	padding: 0 14px;
+	border-top: 1px solid var(--line);
+	background: var(--bg-rail);
+	color: var(--text-3);
+	font-size: 9.5px;
+	letter-spacing: 0.2px;
+}
+
+.task-group:first-child .task-group__head {
+	border-top: 0;
+}
+
+.task-group--running .task-group__head > span:first-child {
+	color: var(--blue);
+}
+
+.task-group--finished .task-group__head > span:first-child {
+	color: var(--text-3);
+}
+
+.task-group__count {
+	color: var(--text-3);
+}
+
+.task-group__empty {
+	padding: 8px 14px;
+	color: var(--text-4);
+	font-size: 9.5px;
+}
+
+.task-item {
+	display: block;
+	width: calc(100% - 16px);
+	min-height: 50px;
+	margin: 0 8px 4px;
+	padding: 9px 12px;
+	border: 0;
+	border-radius: 12px;
+	background: transparent;
+	text-align: left;
+	transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.task-item:hover {
+	background: var(--surface);
+}
+
+.task-item--active {
+	background: var(--surface);
+	box-shadow: inset 3px 0 0 var(--blue);
+}
+
+.task-item--active:hover {
+	background: var(--surface);
+}
+
+.task-item__label {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--text);
+	font-family: var(--font-mono);
+	font-size: 10.5px;
+	line-height: 1.6;
+}
+
+.task-item__meta {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-top: 2px;
+	color: var(--text-3);
+	font-family: var(--font-mono);
+	font-size: 8.5px;
+	line-height: 1.6;
+}
+
+.task-status--running {
+	color: var(--blue);
+}
+
+.task-status--failed {
+	color: var(--danger);
+}
+
+.task-status--killed {
+	color: var(--warn);
+}
+
+.task-status--ok {
+	color: var(--ok);
+}
+
+.task-rail__hint {
+	padding: 12px 14px;
+	color: var(--text-4);
+	font-size: 9px;
+	line-height: 1.7;
+}
+
+/* Output ------------------------------------------------------------ */
+.terminal-panel {
+	display: flex;
+	flex-direction: column;
+	grid-column: 2;
+	min-width: 0;
+	min-height: 0;
+	background: var(--surface);
+	border-right: 1px solid var(--line);
+}
+
+.terminal-command {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: none;
+	height: 38px;
+	padding: 0 12px;
+	border-top: 1px solid var(--line);
+	background: var(--bg);
+}
+
+.terminal-command__shell {
+	display: inline-flex;
+	align-items: center;
+	flex: none;
+	height: 24px;
+	border: 1px solid var(--line);
+	border-radius: var(--radius-sm);
+	background: var(--surface);
+	overflow: hidden;
+}
+
+.terminal-command__shell select {
+	max-width: 96px;
+	height: 100%;
+	padding: 0 5px;
+	border: 0;
+	outline: none;
+	background: transparent;
+	color: var(--text-2);
+	font-family: var(--font-mono);
+	font-size: 9.5px;
+}
+
+.terminal-command__prompt {
+	flex: none;
+	color: var(--green, #1f8a4c);
+	font-family: var(--font-mono);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.terminal-command input {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	border: 0;
+	outline: none;
+	background: transparent;
+	color: var(--text);
+	font-family: var(--font-mono);
+	font-size: 11.5px;
+}
+
+.terminal-command input::placeholder {
+	color: var(--text-4);
+}
+
+.terminal-command input:disabled {
+	color: var(--text-3);
+}
+
+.terminal-command__hint {
+	flex: none;
+	color: var(--text-4);
+	font-family: var(--font-mono);
+	font-size: 8.5px;
+}
+
+.terminal-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	flex: none;
+	min-height: 44px;
+	padding: 6px 16px;
+	border-bottom: 1px solid var(--line);
+}
+
+.terminal-toolbar__task {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	flex: 1 1 120px;
+	min-width: 0;
+}
+
+.terminal-toolbar__label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-family: var(--font-mono);
+	font-size: 11.5px;
+	font-weight: 500;
+}
+
+.terminal-toolbar__actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	flex: none;
+}
+
+.terminal-output {
+	flex: 1;
+	min-height: 0;
+	overflow: auto;
+	padding: 16px 20px 24px;
+	background: var(--surface);
+	scroll-behavior: smooth;
+}
+
+.terminal-prompt {
+	margin-bottom: 14px;
+	color: var(--text);
+	font-family: var(--font-mono);
+	font-size: 11.5px;
+	line-height: 1.6;
+}
+
+.terminal-pre {
+	margin: 0;
+	color: var(--text);
+	font-family: var(--font-mono);
+	font-size: 11px;
+	line-height: 26px;
+	white-space: pre-wrap;
+	word-break: break-word;
+	tab-size: 2;
+}
+
+.terminal-live {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+	margin-top: 8px;
+	color: var(--text-3);
+	font-size: 10px;
+}
+
+.terminal-offset {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex: none;
+	height: 27px;
+	padding: 0 16px;
+	border-top: 1px solid var(--line);
+	background: var(--bg);
+	color: var(--text-3);
+	font-family: var(--font-mono);
+	font-size: 9px;
+}
+
+.terminal-offset > span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.terminal-offset .link {
+	flex: none;
+	white-space: nowrap;
+}
+
+.terminal-panel__layout {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	margin-top: 6px;
+}
+
+.terminal-panel__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 9px;
+	height: 100%;
+	color: var(--text-3);
+	font-size: 11.5px;
+	text-align: center;
+}
+
+/* ANSI palette ------------------------------------------------------ */
+.ansi-bold {
+	font-weight: 600;
+}
+
+.ansi-dim {
+	color: var(--text-3);
+}
+
+.ansi-italic {
+	font-style: italic;
+}
+
+.ansi-black {
+	color: var(--text);
+}
+
+.ansi-grey {
+	color: #9a9992;
+}
+
+.ansi-white {
+	color: var(--text-2);
+}
+
+.ansi-red {
+	color: var(--danger);
+}
+
+.ansi-green {
+	color: var(--ok);
+}
+
+.ansi-yellow {
+	color: var(--warn);
+}
+
+.ansi-blue {
+	color: var(--blue);
+}
+
+.ansi-magenta {
+	color: #8a4bb5;
+}
+
+.ansi-cyan {
+	color: #1d6e75;
+}
+
+/* Detail ------------------------------------------------------------ */
+.task-detail {
+	display: flex;
+	flex-direction: column;
+	grid-column: 3;
+	min-height: 0;
+	background: var(--bg);
+}
+
+.task-detail__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex: none;
+	height: 44px;
+	padding: 0 14px;
+}
+
+/* biome-ignore lint/style/noDescendingSpecificity: task groups and the detail header never share an element. */
+.task-detail__head > span:first-child {
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.task-detail__head > span.mono {
+	color: var(--text-3);
+	font-size: 9px;
+}
+
+.task-detail__rows {
+	flex: none;
+	padding: 8px 14px;
+	border-top: 1px solid var(--line);
+}
+
+.task-detail__rows .kv {
+	min-height: 23px;
+}
+
+.task-detail .kv__v.mono {
+	max-width: 210px;
+	font-size: 9.5px;
+}
+
+.task-detail .task-status--running {
+	color: var(--blue);
+}
+
+.task-detail .task-status--failed {
+	color: var(--danger);
+}
+
+.task-detail .task-status--ok {
+	color: var(--ok);
+}
+
+.task-detail__spacer {
+	flex: 1;
+}
+
+.task-detail__note {
+	margin: 0 14px 12px;
+	padding: 9px 10px;
+	border-radius: var(--radius-sm);
+	background: var(--bg-rail);
+	color: var(--text-3);
+	font-size: 9.5px;
+	line-height: 1.7;
+}
+
+.task-detail__actions {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	flex: none;
+	padding: 12px 14px;
+	border-top: 1px solid var(--line);
+}
+
+.task-detail__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 36px 14px;
+	color: var(--text-3);
+	font-size: 10.5px;
+}
+
+.terminal-view.is-left-collapsed {
+	--left-w: 0px;
+}
+
+.terminal-view.is-left-collapsed .task-rail {
+	display: none;
+}
+
+.terminal-view.is-right-collapsed {
+	--right-w: 0px;
+}
+
+.terminal-view.is-right-collapsed .task-detail {
+	display: none;
+}
+
+.terminal-view--empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.terminal-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 9px;
+	padding: 32px;
+	color: var(--text-3);
+	text-align: center;
+}
+
+.terminal-empty__title {
+	color: var(--text);
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.terminal-empty__text {
+	max-width: 360px;
+	font-size: 11.5px;
+	line-height: 1.8;
+}

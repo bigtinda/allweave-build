@@ -1,6 +1,7 @@
 node_modules/
-desktop/src-tauri/target/
+.allweave/
 .pi-console/
+data/
 dist/
 .artifacts/
 *.log
@@ -13,6 +14,10 @@ packages/*/dist-firefox/
 packages/ai/src/providers/data/
 packages/ai/src/providers/.model-generation-*/
 *.cpuprofile
+
+# Local-only artifacts (never part of the product)
+backups/
+.agents/
 
 # Environment
 .env
@@ -40,10 +45,12 @@ pi-*.html
 out.html
 packages/coding-agent/binaries/
 packages/env/bin/
-packages/env/daemon/target/
 todo.md
 plans/
+!docs/plans/
+!docs/plans/**
 .pi/hf-sessions/
 .pi/hf-sessions-backup/
 collect.sh
 packages/agent/docs/extensions/pi-server-artifact/index.md
+.local/agent-work/

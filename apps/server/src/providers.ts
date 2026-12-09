@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { type AuthEvent, type AuthPrompt, type AuthType, isModelType } from "@earendil-works/pi-ai";
-import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import type { AuthEvent, AuthPrompt, AuthType } from "@allweave/model";
+import { isModelType } from "@allweave/model";
 import { z } from "zod";
 import type { ModelOption } from "../../shared/src/protocol.ts";
+import { createModelRuntime, type WorkbenchModels } from "./model-runtime.ts";
 import { HttpError } from "./security.ts";
 
 const apiTypes = [
@@ -16,7 +17,7 @@ const apiTypes = [
 	"azure-openai-responses",
 	"bedrock-converse-stream",
 	"openai-codex-responses",
-	"pi-messages",
+	"allweave-messages",
 ] as const;
 
 const customProviderSchema = z.object({
@@ -33,6 +34,12 @@ const customProviderSchema = z.object({
 				id: z.string().trim().min(1).max(160),
 				name: z.string().trim().min(1).max(160).optional(),
 				reasoning: z.boolean().default(false),
+				/** Input modalities; a text-only model must not be offered image attachments. */
+				input: z
+					.array(z.enum(["text", "image"]))
+					.min(1)
+					.max(2)
+					.default(["text"]),
 				contextWindow: z.number().int().positive().optional(),
 				maxTokens: z.number().int().positive().optional(),
 			}),
@@ -131,13 +138,31 @@ function publicPrompt(prompt: AuthPrompt): PublicAuthPrompt {
 	};
 }
 
-function toModelOption(model: { id: string; provider: string; name: string; reasoning: boolean }): ModelOption {
-	return { id: model.id, provider: model.provider, name: model.name, reasoning: model.reasoning, available: true };
+function toModelOption(model: {
+	id: string;
+	provider: string;
+	name: string;
+	reasoning: boolean;
+	contextWindow?: number;
+	input?: readonly string[];
+}): ModelOption {
+	return {
+		id: model.id,
+		provider: model.provider,
+		name: model.name,
+		reasoning: model.reasoning,
+		contextWindow: model.contextWindow,
+		image: model.input?.includes("image") === true,
+		available: true,
+	};
 }
 
 export class ProviderManager {
 	private agentDir: string;
-	private runtimePromise: Promise<ModelRuntime>;
+	private runtimePromise: Promise<WorkbenchModels>;
+	private modelCache?: { values: ModelOption[]; refreshedAt: number };
+	private modelCachePromise?: Promise<ModelOption[]>;
+	private modelRevision = 0;
 	private jobs = new Map<string, LoginJob>();
 	private beforeChange: () => Promise<void> = async () => {};
 
@@ -145,13 +170,7 @@ export class ProviderManager {
 		this.agentDir = agentDir;
 		this.runtimePromise = (async () => {
 			await mkdir(agentDir, { recursive: true });
-			return ModelRuntime.create({
-				authPath: join(agentDir, "auth.json"),
-				modelsPath: join(agentDir, "models.json"),
-				modelsStorePath: join(agentDir, "models-store.json"),
-				allowModelNetwork: false,
-				refreshOnCreate: false,
-			});
+			return createModelRuntime(agentDir);
 		})();
 	}
 
@@ -159,47 +178,65 @@ export class ProviderManager {
 		this.beforeChange = handler;
 	}
 
-	async runtime(): Promise<ModelRuntime> {
+	async runtime(): Promise<WorkbenchModels> {
 		return this.runtimePromise;
 	}
 
 	async models(): Promise<ModelOption[]> {
-		const runtime = await this.runtime();
-		await runtime.refresh({ allowNetwork: false });
-		const available = new Set((await runtime.getAvailable()).map((model) => `${model.provider}/${model.id}`));
-		return runtime
-			.getAllModels()
-			.filter((model) => isModelType(model, "chat"))
-			.map((model) => ({ ...toModelOption(model), available: available.has(`${model.provider}/${model.id}`) }));
+		if (this.modelCache && Date.now() - this.modelCache.refreshedAt < 5 * 60_000)
+			return this.modelCache.values.map((model) => ({ ...model }));
+		if (this.modelCachePromise) return (await this.modelCachePromise).map((model) => ({ ...model }));
+		const revision = this.modelRevision;
+		const loading = (async () => {
+			const runtime = await this.runtime();
+			await runtime.refresh({ allowNetwork: false });
+			const available = new Set((await runtime.getAvailable()).map((model) => `${model.provider}/${model.id}`));
+			return runtime
+				.getAllModels()
+				.filter((model) => isModelType(model, "chat"))
+				.map((model) => ({ ...toModelOption(model), available: available.has(`${model.provider}/${model.id}`) }));
+		})();
+		this.modelCachePromise = loading;
+		try {
+			const values = await loading;
+			if (revision === this.modelRevision) this.modelCache = { values, refreshedAt: Date.now() };
+			return values.map((model) => ({ ...model }));
+		} finally {
+			if (this.modelCachePromise === loading) this.modelCachePromise = undefined;
+		}
 	}
 
 	async list(): Promise<ProviderOption[]> {
 		const runtime = await this.runtime();
 		await runtime.refresh({ allowNetwork: false });
+		this.invalidateModels();
 		await runtime.getAvailable();
-		return runtime.getProviders().map((provider) => {
-			const status = runtime.getProviderAuthStatus(provider.id);
-			return {
-				id: provider.id,
-				name: provider.name,
-				category: providerCategory(provider.id),
-				modelCount: runtime.getModels(provider.id).length,
-				configured: status.configured,
-				...("source" in status && status.source ? { authSource: status.source } : {}),
-				...(provider.auth.apiKey
-					? { apiKey: { name: provider.auth.apiKey.name, interactive: !!provider.auth.apiKey.login } }
-					: {}),
-				...(provider.auth.oauth
-					? {
-							oauth: {
-								name: provider.auth.oauth.name,
-								label: provider.auth.oauth.loginLabel ?? provider.auth.oauth.name,
-								subscription: provider.auth.oauth.isSubscription === true,
-							},
-						}
-					: {}),
-			};
-		});
+		const providers = await Promise.all(
+			runtime.getProviders().map(async (provider) => {
+				const status = await runtime.checkAuth(provider.id);
+				return {
+					id: provider.id,
+					name: provider.name,
+					category: providerCategory(provider.id),
+					modelCount: runtime.getModels(provider.id).length,
+					configured: status !== undefined,
+					...(status?.source ? { authSource: status.source } : {}),
+					...(provider.auth.apiKey
+						? { apiKey: { name: provider.auth.apiKey.name, interactive: !!provider.auth.apiKey.login } }
+						: {}),
+					...(provider.auth.oauth
+						? {
+								oauth: {
+									name: provider.auth.oauth.name,
+									label: provider.auth.oauth.loginLabel ?? provider.auth.oauth.name,
+									subscription: provider.auth.oauth.isSubscription === true,
+								},
+							}
+						: {}),
+				};
+			}),
+		);
+		return providers;
 	}
 
 	async startLogin(providerId: string, type: AuthType): Promise<ProviderLoginView> {
@@ -230,6 +267,7 @@ export class ProviderManager {
 			.login(providerId, type, interaction, { agentName: "AllWeave Build" })
 			.then(() => {
 				job.status = "succeeded";
+				this.invalidateModels();
 			})
 			.catch((error: unknown) => {
 				job.status = job.controller.signal.aborted ? "cancelled" : "failed";
@@ -280,6 +318,7 @@ export class ProviderManager {
 		const runtime = await this.runtime();
 		if (!runtime.getProvider(providerId)) throw new HttpError(404, "模型供应商不存在");
 		await runtime.logout(providerId);
+		this.invalidateModels();
 	}
 
 	async addCustomProvider(input: unknown): Promise<ProviderOption> {
@@ -305,29 +344,31 @@ export class ProviderManager {
 			name: provider.name,
 			baseUrl: provider.baseUrl,
 			api: provider.api,
-			apiKey: "$PI_CONSOLE_MODEL_KEY",
+			apiKey: "$ALLWEAVE_MODEL_KEY",
 			models: provider.models,
 		};
 		const temporary = `${file}.${randomUUID()}.tmp`;
 		await writeFile(temporary, `${JSON.stringify(config, null, 2)}\n`, { encoding: "utf8", mode: 0o600 });
 		await rename(temporary, file);
-		await runtime.refresh({ allowNetwork: false });
-		const error = runtime.getError();
-		if (error?.includes("models.json")) {
+		try {
+			await runtime.reloadCustomProviders();
+		} catch (error) {
 			if (previous === undefined) await rm(file, { force: true });
 			else await writeFile(file, previous, { encoding: "utf8", mode: 0o600 });
-			await runtime.refresh({ allowNetwork: false });
-			throw new HttpError(400, error);
+			await runtime.reloadCustomProviders().catch(() => {});
+			this.invalidateModels();
+			throw new HttpError(400, error instanceof Error ? error.message : String(error));
 		}
+		this.invalidateModels();
 		const created = runtime.getProvider(provider.id);
 		if (!created) throw new HttpError(400, "自定义供应商注册失败");
-		const status = runtime.getProviderAuthStatus(provider.id);
+		const status = await runtime.checkAuth(provider.id);
 		return {
 			id: created.id,
 			name: created.name,
 			category: providerCategory(created.id),
 			modelCount: runtime.getModels(created.id).length,
-			configured: status.configured,
+			configured: status !== undefined,
 			apiKey: created.auth.apiKey
 				? { name: created.auth.apiKey.name, interactive: !!created.auth.apiKey.login }
 				: undefined,
@@ -336,6 +377,12 @@ export class ProviderManager {
 
 	async close(): Promise<void> {
 		for (const job of this.jobs.values()) this.cancelLogin(job.id);
+	}
+
+	private invalidateModels(): void {
+		this.modelRevision++;
+		this.modelCache = undefined;
+		this.modelCachePromise = undefined;
 	}
 
 	private waitForAnswer(job: LoginJob, prompt: AuthPrompt): Promise<string> {

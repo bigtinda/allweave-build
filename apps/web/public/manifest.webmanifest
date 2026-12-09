@@ -1,0 +1,18 @@
+{
+	"name": "Build · 本地 AI 工作台",
+	"short_name": "Build",
+	"description": "在同一局域网内查看会话、发送消息并处理审批",
+	"start_url": "/",
+	"scope": "/",
+	"display": "standalone",
+	"background_color": "#FAFAF8",
+	"theme_color": "#202220",
+	"icons": [
+		{
+			"src": "/brand/build-app-icon.svg",
+			"sizes": "any",
+			"type": "image/svg+xml",
+			"purpose": "any"
+		}
+	]
+}

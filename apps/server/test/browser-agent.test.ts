@@ -4,12 +4,11 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/compat";
-import { createAgentSession } from "@earendil-works/pi-coding-agent";
-import { createHarness } from "../../../packages/coding-agent/test/suite/harness.ts";
+import { fauxAssistantMessage, fauxToolCall } from "@allweave/model/compat";
 import type { BrowserSnapshot, BrowserStreamEvent } from "../../shared/src/browser.ts";
 import type { SessionDetail, Workspace } from "../../shared/src/protocol.ts";
-import { createApp } from "../src/app.ts";
+import { createApp } from "../src/bootstrap/create-app.ts";
+import { createHarness, nativeGateway } from "./faux-native.ts";
 
 test("user input, live browser frames and agent tools share the same isolated page", { timeout: 60_000 }, async () => {
 	const fixture = createServer((_request, response) => {
@@ -30,8 +29,7 @@ test("user input, live browser frames and agent tools share the same isolated pa
 		roots: [root],
 		port: 8787,
 		logger: false,
-		createSession: (options) =>
-			createAgentSession({ ...options, model: harness.getModel(), modelRuntime: harness.session.modelRuntime }),
+		createGateway: () => nativeGateway(harness),
 	});
 	const headers = { host: "127.0.0.1:8787", origin: "http://127.0.0.1:5173" };
 	const request = (method: "GET" | "POST" | "PUT", url: string, payload?: Record<string, unknown>) =>
@@ -42,6 +40,13 @@ test("user input, live browser frames and agent tools share the same isolated pa
 			.find((item) => item.path === root)!;
 		const session = (await request("POST", "/api/sessions", { workspaceId: workspace.id })).json<SessionDetail>();
 		const path = `/api/sessions/${session.id}/browser`;
+		// Loopback is blocked by default; the allow list is the supported escape hatch.
+		const blocked = await request("POST", path, { action: "navigate", url: `http://127.0.0.1:${address.port}` });
+		assert.equal(blocked.statusCode, 400, blocked.body);
+		assert.match(blocked.body, /本机地址/u);
+		const allowed = await request("POST", "/api/browser-hosts", { host: "127.0.0.1" });
+		assert.equal(allowed.statusCode, 200, allowed.body);
+		assert.deepEqual(allowed.json<{ allowed: string[] }>().allowed, ["127.0.0.1"]);
 		const frames: BrowserStreamEvent[] = [];
 		const socket = await app.injectWS(
 			`/ws/browser/${session.id}`,

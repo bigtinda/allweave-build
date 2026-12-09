@@ -1,21 +1,28 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { configuredRoots, createApp } from "./app.ts";
+import { configuredRoots, createApp } from "./bootstrap/create-app.ts";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
-const port = Number(process.env.PI_CONSOLE_PORT ?? 8787);
-if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Invalid PI_CONSOLE_PORT");
-const { app } = await createApp({
+const port = Number(process.env.ALLWEAVE_PORT ?? 8787);
+if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error("Invalid ALLWEAVE_PORT");
+const dataDirectory = resolve(process.env.ALLWEAVE_DATA_DIR ?? resolve(repository, ".allweave"));
+const { app, remote } = await createApp({
 	roots: configuredRoots(repository),
 	port,
-	directory: resolve(process.env.PI_CONSOLE_DATA_DIR ?? resolve(repository, ".pi-console")),
+	directory: dataDirectory,
 });
-await app.listen({ host: "127.0.0.1", port });
-process.stdout.write(
-	process.env.PI_CONSOLE_DESKTOP === "1"
-		? `\nAllWeave Build desktop backend ready at http://127.0.0.1:${port}\n\n`
-		: `\nAllWeave Build: http://127.0.0.1:5173\nProduction frontend (after build): http://127.0.0.1:${port}\n\n`,
-);
+await app.listen({ host: remote.host, port });
+if (process.env.ALLWEAVE_DESKTOP === "1") {
+	process.stdout.write(`\nAllWeave Build desktop backend ready at http://127.0.0.1:${port}\n`);
+	if (remote.isEnabled()) process.stdout.write(`Remote access: ${remote.urls().join(", ")}\n`);
+	process.stdout.write("\n");
+} else {
+	process.stdout.write(
+		`\nAllWeave Build: http://127.0.0.1:5173\nProduction frontend (after build): http://127.0.0.1:${port}\n`,
+	);
+	if (remote.isEnabled()) process.stdout.write(`Remote access (pair from settings): ${remote.urls().join(", ")}\n`);
+	process.stdout.write("\n");
+}
 const shutdown = () => {
 	void app.close().then(() => process.exit(0));
 };

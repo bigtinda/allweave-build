@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { join, type PlatformPath, posix, win32 } from "node:path";
-import { withFileMutationQueue } from "@earendil-works/pi-coding-agent";
+import { withPathMutation } from "@allweave/kernel";
 import type { GitChange, GitChanges, GitDiff } from "../../shared/src/protocol.ts";
 import { HttpError, workspacePath } from "./security.ts";
 
@@ -126,28 +126,44 @@ export async function changedGitFiles(
 
 export async function gitChanges(root: string, operations = localGitOperations): Promise<GitChanges> {
 	const { run: git, checkedPath: workspacePath } = operations;
-	const [status, branch, head, index, branches] = await Promise.all([
+	const [status, branch, head, index, branches, unstaged, staged] = await Promise.all([
 		git(root, ["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"]),
 		git(root, ["branch", "--show-current"]),
 		git(root, ["rev-parse", "--verify", "HEAD"]).catch(() => ""),
 		git(root, ["ls-files", "--stage", "-z"]),
 		git(root, ["for-each-ref", "--format=%(refname:short)", "refs/heads/"]),
+		git(root, ["diff", "--numstat", "-z"]).catch(() => ""),
+		git(root, ["diff", "--cached", "--numstat", "-z"]).catch(() => ""),
 	]);
+	const counts = new Map<string, { added: number; deleted: number }>();
+	for (const entry of [unstaged, staged]) {
+		for (const line of entry.split("\0").filter(Boolean)) {
+			const [added, deleted, ...rest] = line.split("\t");
+			if (rest.length === 0 || added === "-" || deleted === "-") continue;
+			const path = rest.join("\t");
+			const current = counts.get(path) ?? { added: 0, deleted: 0 };
+			counts.set(path, { added: current.added + Number(added), deleted: current.deleted + Number(deleted) });
+		}
+	}
 	const files: GitChange[] = [];
 	for (const entry of status.split("\0").filter(Boolean)) {
 		const path = entry.slice(3);
 		// Keep the same private-file and symlink restrictions as the file browser.
+		let target: string;
 		try {
-			await workspacePath(root, path, true);
+			target = await workspacePath(root, path, true);
 		} catch {
 			continue;
 		}
 		const code = entry.slice(0, 2);
+		const counted = counts.get(path);
+		const untrackedLines = code === "??" ? await countLines(target).catch(() => undefined) : undefined;
 		files.push({
 			path,
 			index: code[0],
 			working: code[1],
 			conflict: ["DD", "AU", "UD", "UA", "DU", "AA", "UU"].includes(code),
+			...(counted ? counted : untrackedLines === undefined ? {} : { added: untrackedLines, deleted: 0 }),
 		});
 	}
 	return {
@@ -159,6 +175,15 @@ export async function gitChanges(root: string, operations = localGitOperations):
 	};
 }
 
+/** Count lines of a new, untracked file, capped so a huge file stays cheap. */
+async function countLines(target: string): Promise<number> {
+	const content = await readFile(target, "utf8");
+	if (!content) return 0;
+	const lines = content.split(/\r?\n/u);
+	if (lines.at(-1) === "") lines.pop();
+	return Math.min(lines.length, 20_000);
+}
+
 export async function changeGitBranch(
 	root: string,
 	action: "create" | "switch" | "delete",
@@ -168,7 +193,7 @@ export async function changeGitBranch(
 	operations = localGitOperations,
 ): Promise<GitChanges> {
 	const { run: git } = operations;
-	return withFileMutationQueue(operations.lockPath(root), async () => {
+	return withPathMutation(operations.lockPath(root), async () => {
 		const state = await gitChanges(root, operations);
 		if (state.indexRevision !== revision) throw new HttpError(409, "仓库状态已变化，请刷新后重试。");
 		await git(root, ["check-ref-format", "--branch", name]);
@@ -239,7 +264,7 @@ export async function changeGitIndex(
 	operations = localGitOperations,
 ): Promise<GitChanges> {
 	const { run: git, checkedPath: workspacePath } = operations;
-	return withFileMutationQueue(operations.lockPath(root), async () => {
+	return withPathMutation(operations.lockPath(root), async () => {
 		await workspacePath(root, path, true);
 		const state = await gitChanges(root, operations);
 		if (state.indexRevision !== revision) throw new HttpError(409, "暂存区已被其他操作修改，请刷新后重试。");
@@ -264,7 +289,7 @@ export async function commitGit(
 	operations = localGitOperations,
 ): Promise<{ output: string }> {
 	const { run: git, checkedPath: workspacePath, stat } = operations;
-	return withFileMutationQueue(operations.lockPath(root), async () => {
+	return withPathMutation(operations.lockPath(root), async () => {
 		const state = await gitChanges(root, operations);
 		if (state.indexRevision !== revision) throw new HttpError(409, "暂存区或分支已变化，请重新检查提交文件。");
 		if (state.files.some((file) => file.conflict)) throw new HttpError(409, "请先解决合并冲突。");

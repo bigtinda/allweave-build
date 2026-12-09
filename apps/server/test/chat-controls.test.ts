@@ -3,11 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai/compat";
-import { createAgentSession } from "@earendil-works/pi-coding-agent";
-import { createHarness, getMessageText } from "../../../packages/coding-agent/test/suite/harness.ts";
-import { applyEvent, type SessionDetail, type SocketMessage, type Workspace } from "../../shared/src/protocol.ts";
-import { createApp } from "../src/app.ts";
+import { fauxAssistantMessage, fauxToolCall } from "@allweave/model/compat";
+import { applyEvent, type SessionDetail, type SocketMessage } from "../../shared/src/protocol.ts";
+import { createApp } from "../src/bootstrap/create-app.ts";
+import { createHarness, getMessageText, nativeGateway } from "./faux-native.ts";
 
 test(
 	"interrupt and recall change the native context, broadcast rewind and survive restart",
@@ -19,20 +18,15 @@ test(
 		await mkdir(root);
 		await mkdir(agentDir);
 		await writeFile(join(root, "reference.txt"), "reference");
-		const previousAgentDir = process.env.PI_CODING_AGENT_DIR;
-		process.env.PI_CODING_AGENT_DIR = agentDir;
+		const previousAgentDir = process.env.ALLWEAVE_AGENT_DIR;
+		process.env.ALLWEAVE_AGENT_DIR = agentDir;
 		const harness = await createHarness();
 		const options = {
 			directory: join(directory, "data"),
 			roots: [root],
 			port: 8787,
 			logger: false,
-			createSession: ((options) =>
-				createAgentSession({
-					...options,
-					model: harness.getModel(),
-					modelRuntime: harness.session.modelRuntime,
-				})) as typeof createAgentSession,
+			createGateway: () => nativeGateway(harness),
 		};
 		let { app } = await createApp(options);
 		const headers = { host: "127.0.0.1:8787", origin: "http://127.0.0.1:5173" };
@@ -40,12 +34,10 @@ test(
 			app.inject({ method, url, headers, payload });
 		try {
 			const workspace = (await request("GET", "/api/workspaces"))
-				.json<Workspace[]>()
-				.find((item) => item.path === root && !item.remote);
-			assert.ok(workspace);
-			const created = await request("POST", "/api/sessions", { workspaceId: workspace.id });
-			assert.equal(created.statusCode, 200, created.body);
-			const id = created.json<SessionDetail>().id;
+				.json<Array<{ id: string; path: string }>>()
+				.find((item) => item.path === root);
+			assert.ok(workspace, "the project workspace should be listed");
+			const id = (await request("POST", "/api/sessions", { workspaceId: workspace.id })).json<SessionDetail>().id;
 			const get = async () => (await request("GET", `/api/sessions/${id}`)).json<SessionDetail>();
 			const waitFor = async (predicate: (session: SessionDetail) => boolean) => {
 				const deadline = Date.now() + 10_000;
@@ -57,8 +49,10 @@ test(
 				throw new Error(`Timed out waiting for chat state: ${JSON.stringify(await get())}`);
 			};
 			harness.setResponses([fauxAssistantMessage("keep this answer")]);
-			const firstMessage = await request("POST", `/api/sessions/${id}/messages`, { text: "keep this task" });
-			assert.equal(firstMessage.statusCode, 202, firstMessage.body);
+			assert.equal(
+				(await request("POST", `/api/sessions/${id}/messages`, { text: "keep this task" })).statusCode,
+				202,
+			);
 			await waitFor((session) => session.status === "idle");
 			harness.setResponses([
 				fauxAssistantMessage(
@@ -158,12 +152,12 @@ test(
 				started = resolve;
 			});
 			harness.setResponses([
-				async (context, options) => {
+				async (context: { messages: Array<{ content: unknown }>; signal?: AbortSignal }) => {
 					assert.ok(!context.messages.some((message) => getMessageText(message) === "keep this task"));
-					assert.ok(options?.signal);
+					assert.ok(context.signal);
 					started();
 					await new Promise<void>((resolve) =>
-						options.signal!.addEventListener("abort", () => resolve(), { once: true }),
+						context.signal!.addEventListener("abort", () => resolve(), { once: true }),
 					);
 					return fauxAssistantMessage("cancelled stream");
 				},
@@ -182,8 +176,8 @@ test(
 			for (const socket of app.websocketServer.clients) socket.terminate();
 			await app.close();
 			harness.cleanup();
-			if (previousAgentDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
-			else process.env.PI_CODING_AGENT_DIR = previousAgentDir;
+			if (previousAgentDir === undefined) delete process.env.ALLWEAVE_AGENT_DIR;
+			else process.env.ALLWEAVE_AGENT_DIR = previousAgentDir;
 			await rm(directory, { recursive: true, force: true });
 		}
 	},

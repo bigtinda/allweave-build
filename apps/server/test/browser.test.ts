@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import { test } from "node:test";
 import type { BrowserStreamEvent } from "../../shared/src/browser.ts";
 import { BrowserService, browserCommand } from "../src/browser.ts";
+import { BrowserPolicy } from "../src/browser-policy.ts";
 
 test(
 	"built-in browser navigates, fills, clicks, isolates chats, and cancels pending actions",
@@ -36,15 +37,25 @@ test(
 		const address = server.address();
 		assert.ok(address && typeof address !== "string");
 		const url = `http://127.0.0.1:${address.port}`;
-		const browser = new BrowserService(["http://127.0.0.1:8787"]);
+		const browser = new BrowserService(new BrowserPolicy({ allowedHosts: ["127.0.0.1"] }), [`http://127.0.0.1:8787`]);
 		const events: BrowserStreamEvent[] = [];
 		const unsubscribe = browser.subscribe("one", (event) => events.push(event));
 		try {
 			assert.equal(await browser.snapshot("one"), null, "reading state must not launch a browser");
 			await assert.rejects(browser.run("one", { action: "navigate", url: "file:///C:/Windows/win.ini" }), /HTTP/);
 			await assert.rejects(
+				browser.run("one", { action: "navigate", url: "http://169.254.169.254/latest/meta-data" }),
+				/元数据|HTTP/,
+			);
+			await assert.rejects(browser.run("one", { action: "navigate", url: "http://[fe80::1]/" }), /元数据|HTTP/);
+			await assert.rejects(
 				browser.run("one", { action: "navigate", url: "http://localhost:8787/api/sessions" }),
-				/HTTP/,
+				/本机地址|HTTP/,
+			);
+			// Loopback stays blocked without an explicit allow entry, even for the fixture.
+			await assert.rejects(
+				new BrowserService().run("one", { action: "navigate", url }),
+				(error: unknown) => error instanceof Error && /本机地址/u.test(error.message),
 			);
 			assert.equal(browserCommand.safeParse({ action: "click", x: 1500, y: 0 }).success, false);
 			const opened = await browser.run("one", { action: "navigate", url });

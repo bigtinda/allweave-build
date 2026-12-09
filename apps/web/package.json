@@ -1,34 +1,43 @@
 {
-  "name": "@pi-console/web",
+  "name": "@allweave/web",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "check": "tsc --noEmit",
+    "test": "node --import ../../scripts/source-resolver.ts --test test/*.test.ts",
     "build": "tsc --noEmit && vite build"
   },
   "dependencies": {
+    "@allweave/protocol": "^1.2.1",
     "@emotion/react": "11.14.0",
     "@emotion/styled": "11.14.1",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
     "@monaco-editor/react": "4.7.0",
     "@mui/material": "7.3.2",
     "@tanstack/react-query": "5.90.2",
+    "anser": "2.3.5",
+    "fuse.js": "7.5.0",
     "highlight.js": "11.11.1",
     "lucide-react": "0.544.0",
     "monaco-editor": "0.52.2",
+    "qrcode": "1.5.4",
     "react": "19.1.1",
     "react-dom": "19.1.1",
     "react-markdown": "10.1.0",
     "react-router-dom": "7.18.4",
     "rehype-highlight": "7.0.2",
     "remark-gfm": "4.0.1",
+    "zod": "4.6.7",
     "zustand": "5.0.8"
   },
   "devDependencies": {
+    "@types/qrcode": "1.5.6",
     "@types/react": "19.1.13",
     "@types/react-dom": "19.1.9",
     "@vitejs/plugin-react": "5.0.3",
     "typescript": "7.0.2",
     "vite": "7.3.7"
-  }
+  },
+  "version": "1.2.1"
 }

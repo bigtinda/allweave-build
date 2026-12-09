@@ -1,0 +1,104 @@
+name: Desktop release
+
+# Builds the Windows x64 installer on a Windows runner and publishes the
+# resulting EXE and SHA-256 file to the GitHub Release for the version in
+# desktop/desktop.json. Bump desktop.json before running this workflow.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Create or update the GitHub Release"
+        required: false
+        default: true
+        type: boolean
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build offline packages
+        run: npm run build:offline
+
+      - name: Install NSIS
+        shell: pwsh
+        run: choco install nsis -y --no-progress --limit-output
+
+      - name: Resolve desktop version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content desktop/desktop.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid desktop version: $version" }
+          if ("${{ github.event_name }}" -eq "push") {
+            $tagVersion = "${{ github.ref_name }}" -replace '^v', ''
+            if ($tagVersion -ne $version) {
+              throw "Tag ${{ github.ref_name }} does not match desktop/desktop.json ($version). Bump the manifest and commit before tagging."
+            }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $nsis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not (Test-Path -LiteralPath $nsis)) { $nsis = (Get-Command makensis.exe -ErrorAction Stop).Source }
+          & .\desktop\build-installer.ps1 -NsisCompiler $nsis -Rebuild
+          if ($LASTEXITCODE -ne 0) { throw "desktop/build-installer.ps1 failed ($LASTEXITCODE)." }
+          $exe = "desktop/dist/AllWeaveBuild-${{ steps.version.outputs.version }}-windows-x64-setup.exe"
+          $sha = "$exe.sha256"
+          if (-not (Test-Path -LiteralPath $exe)) { throw "Missing installer: $exe" }
+          if (-not (Test-Path -LiteralPath $sha)) { throw "Missing checksum: $sha" }
+          Get-Content -LiteralPath $sha
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: AllWeaveBuild-${{ steps.version.outputs.version }}-windows-x64
+          path: |
+            desktop/dist/AllWeaveBuild-${{ steps.version.outputs.version }}-windows-x64-setup.exe
+            desktop/dist/AllWeaveBuild-${{ steps.version.outputs.version }}-windows-x64-setup.exe.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.publish_release }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $tag = "v$version"
+          $exe = "desktop/dist/AllWeaveBuild-$version-windows-x64-setup.exe"
+          $sha = "$exe.sha256"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $exe $sha --clobber
+          } else {
+            gh release create $tag $exe $sha --title "Build $version" --generate-notes --latest --target "${{ github.sha }}"
+          }

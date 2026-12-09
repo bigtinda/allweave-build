@@ -65,11 +65,21 @@ function showAsset(platform, release) {
 	}
 }
 
+async function latestRelease() {
+	try {
+		const local = await fetch("./releases.json", { cache: "no-store" });
+		if (local.ok) return await local.json();
+	} catch {
+		// Fall through to the API for local previews and old deployments.
+	}
+	const response = await fetch(releaseApi, { headers: { Accept: "application/vnd.github+json" } });
+	if (!response.ok) throw new Error(`GitHub API ${response.status}`);
+	return await response.json();
+}
+
 async function loadRelease() {
 	try {
-		const response = await fetch(releaseApi, { headers: { Accept: "application/vnd.github+json" } });
-		if (!response.ok) throw new Error(`GitHub API ${response.status}`);
-		const release = await response.json();
+		const release = await latestRelease();
 		const version = String(release.tag_name ?? "").replace(/^v/u, "");
 		if (version) {
 			setText("#latest-version", version);

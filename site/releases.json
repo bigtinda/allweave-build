@@ -1,0 +1,21 @@
+{
+  "tag_name": "v2.1.13",
+  "published_at": "2026-12-09T10:41:33Z",
+  "html_url": "https://github.com/bigtinda/allweave-build/releases/tag/v2.1.13",
+  "assets": [
+    {
+      "name": "AllWeaveBuild-2.1.13-windows-x64-setup.exe",
+      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.13/AllWeaveBuild-2.1.13-windows-x64-setup.exe",
+      "size": 129194883,
+      "digest": "sha256:5ac4e84c37a00000b47fbdb408ba8a9935d438c14ade230195d375deeae3c9d2",
+      "updated_at": "2026-12-09T10:41:33Z"
+    },
+    {
+      "name": "AllWeaveBuild-2.1.13-windows-x64-setup.exe.sha256",
+      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.13/AllWeaveBuild-2.1.13-windows-x64-setup.exe.sha256",
+      "size": 109,
+      "digest": "sha256:5f331e59beb82f32f9b57dd257086ce9440b7027c366c805f8a0931f1cea5572",
+      "updated_at": "2026-12-09T10:41:29Z"
+    }
+  ]
+}

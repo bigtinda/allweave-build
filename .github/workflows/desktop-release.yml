@@ -197,8 +197,7 @@ jobs:
         run: |
           version="${{ needs.version.outputs.version }}"
           tag="v$version"
-          gh release view "$tag" >/dev/null 2>&1
-          if [ $? -eq 0 ]; then
+          if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" release-assets/* --clobber
           else
             gh release create "$tag" release-assets/* \

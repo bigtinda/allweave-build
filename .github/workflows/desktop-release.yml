@@ -148,11 +148,7 @@ jobs:
       - name: Install Android platform
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platform-tools"
-          if ! sdkmanager "platforms;android-37" "build-tools;37.0.0"; then
-            sdkmanager "platforms;android-36" "build-tools;36.0.0"
-            sed -i 's/compileSdkVersion = 37/compileSdkVersion = 36/; s/targetSdkVersion = 37/targetSdkVersion = 36/' apps/mobile/android/variables.gradle
-          fi
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
       - name: Install mobile dependencies
         run: npm ci
         working-directory: apps/mobile

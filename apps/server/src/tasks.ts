@@ -31,6 +31,8 @@ export interface TaskView {
 interface Entry {
 	view: TaskView;
 	handle: TaskHandle;
+	/** Monotonic order, so tasks added in the same millisecond still list newest first. */
+	order: number;
 }
 
 /**
@@ -40,6 +42,7 @@ interface Entry {
  */
 export class TaskRegistry {
 	private readonly entries = new Map<string, Entry>();
+	private sequence = 0;
 
 	/** Register a running task and derive its status from the handle when listed. */
 	add(input: {
@@ -63,6 +66,7 @@ export class TaskRegistry {
 				exitCode: null,
 			},
 			handle: input.handle,
+			order: ++this.sequence,
 		};
 		this.entries.set(task.view.id, task);
 		return { ...task.view };
@@ -72,8 +76,8 @@ export class TaskRegistry {
 	list(sessionId: string): TaskView[] {
 		return [...this.entries.values()]
 			.filter((entry) => entry.view.sessionId === sessionId)
-			.map((entry) => this.refresh(entry))
-			.sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+			.sort((left, right) => right.view.startedAt.localeCompare(left.view.startedAt) || right.order - left.order)
+			.map((entry) => this.refresh(entry));
 	}
 
 	output(sessionId: string, id: string, offset: number): TaskOutput {

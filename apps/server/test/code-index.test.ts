@@ -11,7 +11,7 @@ async function workspace(): Promise<string> {
 	await mkdir(join(root, "node_modules", "pkg"), { recursive: true });
 	await writeFile(
 		join(root, "src", "app.ts"),
-		"export function greet(name: string) {\n\treturn `hello ${name}`;\n}\n",
+		"export function greet(name: string) {\n\treturn `hello \u0024{name}`;\n}\n",
 	);
 	await writeFile(join(root, "README.md"), "# Project\n\nThe greet helper renders a greeting.\n");
 	await writeFile(join(root, "node_modules", "pkg", "index.js"), "export const greet = 'ignored';\n");

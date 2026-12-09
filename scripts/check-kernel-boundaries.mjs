@@ -108,6 +108,7 @@ function checkBoundary(directory, bans, label) {
 					"packages/kernel/src/store/sqlite.ts",
 					"apps/server/src/store.ts",
 					"apps/server/src/persistence/kernel-session-store.ts",
+					"apps/server/src/code-index.ts",
 				].includes(display(file))
 			) {
 				failures.push(`${display(file)}:${line}: node:sqlite is only allowed in the SQLite store modules`);

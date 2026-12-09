@@ -1,3 +1,4 @@
+import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -178,7 +179,7 @@ export class CodeIndex {
 		out: Array<{ path: string; mtime: number; size: number }>,
 	): Promise<void> {
 		if (out.length >= MAX_FILES) return;
-		let entries;
+		let entries: Dirent[];
 		try {
 			entries = await readdir(join(root, directory), { withFileTypes: true });
 		} catch {

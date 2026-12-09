@@ -24,3 +24,6 @@ packages/agent/docs/**/*.diff -whitespace
 *.gz binary
 *.woff binary
 *.woff2 binary
+
+# Vendored Pi source is stored and checked out byte-for-byte.
+vendor/pi-main/** -text

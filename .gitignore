@@ -7,6 +7,9 @@ data/
 !packages/model/src/providers/data/
 !packages/model/src/providers/data/**
 
+# Vendored Pi source is a byte-for-byte snapshot, including upstream data/ directories.
+!vendor/pi-main/**
+
 # Capacitor/Android build output
 apps/mobile/node_modules/
 apps/mobile/android/.gradle/

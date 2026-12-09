@@ -42,9 +42,9 @@ jobs:
       - name: Check
         run: npm run check
 
+      - name: Build web assets
+        run: npm run build:web
+
       - name: Test
         shell: bash
         run: ./test.sh
-
-      - name: Build web assets
-        run: npm run build:web

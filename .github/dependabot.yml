@@ -1,0 +1,47 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 3
+    versioning-strategy: increase
+    groups:
+      root-npm:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "@allweave/*"
+    ignore:
+      - dependency-name: "@allweave/*"
+
+  - package-ecosystem: npm
+    directory: /apps/mobile
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 3
+    versioning-strategy: increase
+    groups:
+      mobile-npm:
+        patterns:
+          - "*"
+
+  - package-ecosystem: gradle
+    directory: /apps/mobile/android
+    schedule:
+      interval: daily
+    open-pull-requests-limit: 3
+    groups:
+      android-gradle:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns:
+          - "*"

@@ -12,6 +12,7 @@ export type SettingsSection =
 	| "marketplace"
 	| "mcp"
 	| "remote"
+	| "connect"
 	| "storage"
 	| "usage";
 

@@ -5,4 +5,5 @@ contextBridge.exposeInMainWorld("allweaveDesktop", {
 	toggleMaximize: () => ipcRenderer.invoke("window-control", "toggleMaximize"),
 	close: () => ipcRenderer.invoke("window-control", "close"),
 	isMaximized: () => ipcRenderer.invoke("window-control", "isMaximized"),
+	connectRemote: (options: { url: string; code: string }) => ipcRenderer.invoke("connect-remote", options),
 });

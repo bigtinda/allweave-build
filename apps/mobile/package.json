@@ -4,7 +4,8 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"sync": "cap sync android",
+		"build": "esbuild src/main.js --bundle --format=esm --platform=browser --outfile=www/main.js",
+		"sync": "npm run build && cap sync android",
 		"android:debug": "npm run sync && cd android && ./gradlew assembleDebug"
 	},
 	"engines": {
@@ -12,9 +13,11 @@
 	},
 	"dependencies": {
 		"@capacitor/android": "9.1.1",
+		"@capacitor/barcode-scanner": "4.0.1",
 		"@capacitor/core": "9.1.1"
 	},
 	"devDependencies": {
-		"@capacitor/cli": "9.1.1"
+		"@capacitor/cli": "9.1.1",
+		"esbuild": "0.28.2"
 	}
 }

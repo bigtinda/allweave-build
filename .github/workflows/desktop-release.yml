@@ -153,8 +153,8 @@ jobs:
       - name: Install mobile dependencies
         run: npm ci
         working-directory: apps/mobile
-      - name: Sync Capacitor
-        run: npx cap sync android
+      - name: Build and sync mobile app
+        run: npm run sync
         working-directory: apps/mobile
       - name: Build debug APK
         env:

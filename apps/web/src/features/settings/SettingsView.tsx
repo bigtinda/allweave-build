@@ -23,6 +23,7 @@ import {
 	Info,
 	KeyRound,
 	LogOut,
+	MonitorSmartphone,
 	Package,
 	PanelLeftClose,
 	PanelLeftOpen,
@@ -64,6 +65,7 @@ const SECTIONS: Array<{ id: SettingsSection; label: string; icon: typeof Setting
 	{ id: "marketplace", label: "插件市场", icon: Package },
 	{ id: "mcp", label: "MCP 与浏览器", icon: Globe },
 	{ id: "remote", label: "手机访问", icon: Smartphone },
+	{ id: "connect", label: "连接远程主机", icon: MonitorSmartphone },
 	{ id: "storage", label: "存储与备份", icon: Database },
 	{ id: "usage", label: "用量与计费", icon: HardDrive },
 ];
@@ -116,6 +118,8 @@ function sectionTitle(id: SettingsSection): { title: string; description: string
 			return { title: "MCP 与浏览器", description: "管理项目级 MCP 信任与世界浏览器的允许域名" };
 		case "remote":
 			return { title: "手机访问", description: "在同一局域网内用手机浏览器查看会话、发送消息并处理审批" };
+		case "connect":
+			return { title: "连接远程主机", description: "使用另一台 Windows/Linux 主机的访问地址和身份码打开远程工作台" };
 		case "storage":
 			return { title: "存储与备份", description: "查看本机会话数据占用，压缩或导出可迁移的备份" };
 		case "usage":
@@ -902,6 +906,10 @@ function RemoteSection() {
 											style={{ borderRadius: 12, background: "#fff", padding: 8 }}
 										/>
 									) : null}
+									<div className="kv">
+										<span className="kv__k">身份码</span>
+										<span className="kv__v mono">{pairing.code}</span>
+									</div>
 									<div className="mono" style={{ wordBreak: "break-all" }}>
 										{pairing.link}
 									</div>
@@ -946,6 +954,77 @@ function RemoteSection() {
 							刷新状态
 						</Button>
 						<span className="settings-save__hint">远程访问默认关闭</span>
+					</div>
+				</div>
+			</div>
+		</SettingsPage>
+	);
+}
+
+function RemoteConnectSection() {
+	const toast = useToast();
+	const [address, setAddress] = useState("");
+	const [code, setCode] = useState("");
+	const [busy, setBusy] = useState(false);
+	const connect = async () => {
+		if (!address.trim() || !code.trim()) {
+			toast.push("请输入访问地址和身份码", "error");
+			return;
+		}
+		setBusy(true);
+		try {
+			const target = new URL(address.trim());
+			if (target.protocol !== "http:" && target.protocol !== "https:")
+				throw new Error("地址必须以 http:// 或 https:// 开头");
+			target.pathname = target.pathname.replace(/\/+$/u, "");
+			const link = `${target.origin}${target.pathname}/auth/connect/${encodeURIComponent(code.trim())}`;
+			if (window.allweaveDesktop) {
+				await window.allweaveDesktop.connectRemote({ url: address.trim(), code: code.trim() });
+			} else {
+				window.open(link, "_blank", "noopener,noreferrer");
+			}
+			toast.push("已发起远程连接");
+		} catch (error) {
+			toast.push(errorMessage(error), "error");
+		} finally {
+			setBusy(false);
+		}
+	};
+	return (
+		<SettingsPage title="连接远程主机" description="使用另一台 Windows/Linux 主机的访问地址和身份码打开远程工作台">
+			<div className="settings-columns settings-columns--single">
+				<div className="settings-main">
+					<div className="settings-card">
+						<div className="settings-card__title">另一台主机</div>
+						<div className="settings-card__hint">
+							在主机上启用“手机访问”，生成配对链接；把其中的访问地址和身份码填到这里。身份码五分钟内有效，配对成功后会话保留
+							30 天。
+						</div>
+						<Field label="访问地址">
+							<TextInput
+								value={address}
+								onChange={(event) => setAddress(event.target.value)}
+								placeholder="http://192.168.1.10:8787"
+							/>
+						</Field>
+						<Field label="身份码">
+							<TextInput
+								value={code}
+								onChange={(event) => setCode(event.target.value)}
+								placeholder="配对链接中的一次性代码"
+							/>
+						</Field>
+						<div className="settings-save">
+							<Button variant="primary" onClick={() => void connect()} disabled={busy}>
+								{busy ? "连接中…" : "连接远程主机"}
+							</Button>
+							<span className="settings-save__hint">桌面端会打开独立窗口；浏览器会打开新标签页</span>
+						</div>
+					</div>
+					<div className="settings-card">
+						<div className="settings-card__hint">
+							Windows/Linux 既能作为主机，也能作为客户端连接另一台主机；Android 使用二维码扫描完成同样流程。
+						</div>
 					</div>
 				</div>
 			</div>
@@ -1593,6 +1672,8 @@ export function SettingsView({
 					<McpSection workspaceId={workspaceId} />
 				) : section === "remote" ? (
 					<RemoteSection />
+				) : section === "connect" ? (
+					<RemoteConnectSection />
 				) : section === "storage" ? (
 					<StorageSection storage={storage} onRefresh={onRefreshStorage} />
 				) : (

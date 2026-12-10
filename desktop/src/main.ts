@@ -66,6 +66,19 @@ async function start(): Promise<void> {
 	window.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//u.test(url)) void shell.openExternal(url); return { action: "deny" }; });
 	window.webContents.on("will-navigate", (event, url) => { if (new URL(url).origin !== origin) event.preventDefault(); });
 	ipcMain.handle("window-control", (event, action: unknown) => { if (event.sender !== window.webContents || event.senderFrame?.url !== `${origin}/` && !event.senderFrame?.url.startsWith(`${origin}/`)) throw new Error("Invalid window sender"); switch (action) { case "minimize": window.minimize(); break; case "toggleMaximize": if (window.isMaximized()) window.unmaximize(); else window.maximize(); break; case "close": window.close(); break; case "isMaximized": return window.isMaximized(); default: throw new Error("Unknown window control"); } });
+	ipcMain.handle("connect-remote", async (event, input: unknown) => {
+		if (event.sender !== window.webContents) throw new Error("Invalid window sender");
+		const value = input as { url?: unknown; code?: unknown } | undefined;
+		if (typeof value?.url !== "string" || typeof value.code !== "string" || !value.code.trim()) throw new Error("Remote address and identity code are required");
+		const target = new URL(value.url);
+		if (target.protocol !== "http:" && target.protocol !== "https:") throw new Error("Remote address must use http or https");
+		target.pathname = target.pathname.replace(/\/+$/u, "");
+		const remote = new BrowserWindow({ title: "Build · 远程主机", width: 1440, height: 960, minWidth: 900, minHeight: 640, frame: true, show: false, webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } });
+		remote.once("ready-to-show", () => remote.show());
+		remote.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//u.test(url)) void shell.openExternal(url); return { action: "deny" }; });
+		remote.webContents.on("will-navigate", (navigationEvent, url) => { try { if (new URL(url).origin !== target.origin) { navigationEvent.preventDefault(); void shell.openExternal(url); } } catch { navigationEvent.preventDefault(); } });
+		await remote.loadURL(`${target.origin}${target.pathname}/auth/connect/${encodeURIComponent(value.code.trim())}`);
+	});
 	await window.loadURL(origin);
 }
 if (!app.requestSingleInstanceLock()) app.quit();

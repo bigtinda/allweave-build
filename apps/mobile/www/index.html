@@ -132,6 +132,7 @@
 					required
 				/>
 				<button type="submit">连接</button>
+				<button class="secondary" id="scan" type="button" hidden>扫描二维码</button>
 				<button class="secondary" id="clear" type="button">清除已保存地址</button>
 			</form>
 			<p class="hint">
@@ -139,30 +140,6 @@
 				<code>http://192.168.1.10:8787</code>。手机与电脑需在同一局域网。
 			</p>
 		</main>
-		<script>
-			const form = document.getElementById("connect");
-			const input = document.getElementById("server");
-			const saved = localStorage.getItem("allweave.server");
-			if (saved) input.value = saved;
-			form.addEventListener("submit", (event) => {
-				event.preventDefault();
-				let value = input.value.trim();
-				if (!/^https?:\/\//i.test(value)) value = `http://${value}`;
-				try {
-					const url = new URL(value);
-					localStorage.setItem("allweave.server", url.toString());
-					location.href = url.toString();
-				} catch {
-					input.setCustomValidity("请输入有效的地址，例如 http://192.168.1.10:8787");
-					input.reportValidity();
-					input.setCustomValidity("");
-				}
-			});
-			document.getElementById("clear").addEventListener("click", () => {
-				localStorage.removeItem("allweave.server");
-				input.value = "";
-				input.focus();
-			});
-		</script>
+		<script type="module" src="./main.js"></script>
 	</body>
 </html>

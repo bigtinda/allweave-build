@@ -405,6 +405,11 @@ test(
 				// Keep later sessions in this test from spawning the optional uvx server.
 				await rm(configFile, { force: true });
 			});
+			await t.test("lightpanda status is reported without the optional binary", async () => {
+				const status = await request("GET", "/api/browser/lightpanda");
+				assert.equal(status.statusCode, 200, status.body);
+				assert.equal(typeof status.json<{ available: boolean }>().available, "boolean");
+			});
 			await t.test("side threads inherit the parent and can be promoted", async () => {
 				const created = await request("POST", `/api/sessions/${first.id}/side-threads`, { title: "侧边讨论" });
 				assert.equal(created.statusCode, 200, created.body);

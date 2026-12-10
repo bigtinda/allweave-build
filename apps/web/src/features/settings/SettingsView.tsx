@@ -115,7 +115,7 @@ function sectionTitle(id: SettingsSection): { title: string; description: string
 		case "marketplace":
 			return { title: "插件市场", description: "安装与管理 MCP 服务、GitHub 技能和交互应用" };
 		case "mcp":
-			return { title: "MCP 与浏览器", description: "管理项目级 MCP 信任与世界浏览器的允许域名" };
+			return { title: "MCP 与浏览器", description: "管理项目级 MCP 信任、可选浏览器部件与允许域名" };
 		case "remote":
 			return { title: "手机访问", description: "在同一局域网内用手机浏览器查看会话、发送消息并处理审批" };
 		case "connect":
@@ -1218,6 +1218,10 @@ function McpSection({ workspaceId }: { workspaceId: string }) {
 		enabled: Boolean(workspaceId),
 		queryFn: () => api<McpTrustStatus>(`/mcp/project?workspaceId=${workspaceId}`),
 	});
+	const lightpanda = useQuery({
+		queryKey: ["lightpanda"],
+		queryFn: () => api<{ available: boolean; path?: string }>("/browser/lightpanda"),
+	});
 	const addHost = useMutation({
 		mutationFn: () => api("/browser-hosts", { host: host.trim() }),
 		onSuccess: async () => {
@@ -1248,7 +1252,7 @@ function McpSection({ workspaceId }: { workspaceId: string }) {
 		onError: (error) => toast.push(errorMessage(error), "error"),
 	});
 	return (
-		<SettingsPage title="MCP 与浏览器" description="管理项目级 MCP 信任与世界浏览器的允许域名">
+		<SettingsPage title="MCP 与浏览器" description="管理项目级 MCP 信任、可选浏览器部件与允许域名">
 			<div className="settings-columns">
 				<div className="settings-main">
 					<div className="settings-card">
@@ -1267,6 +1271,28 @@ function McpSection({ workspaceId }: { workspaceId: string }) {
 							</Button>
 							<span className="settings-save__hint">不会覆盖已有同名配置</span>
 						</div>
+					</div>
+					<div className="settings-card">
+						<div className="settings-card__title">Lightpanda（可选无头抓取）</div>
+						{lightpanda.isLoading ? (
+							<div className="settings-loading">
+								<Spinner /> 正在检测…
+							</div>
+						) : lightpanda.isError ? (
+							<div className="settings-empty">{errorMessage(lightpanda.error)}</div>
+						) : lightpanda.data?.available ? (
+							<>
+								<div className="settings-card__hint">
+									已注册只读工具 lightpanda_fetch，把公开网页转成 Markdown。仍受浏览器域名策略约束。
+								</div>
+								<div className="settings-card__hint mono">{lightpanda.data.path}</div>
+							</>
+						) : (
+							<div className="settings-card__hint">
+								未检测到 Lightpanda。从上游 Releases 下载 Linux/macOS 二进制，设置 LIGHTPANDA_BIN 或加入 PATH
+								后重启。Windows 需通过 WSL 或 Docker 提供；AGPL-3.0，不随安装包分发。
+							</div>
+						)}
 					</div>
 					<div className="settings-card">
 						<div className="settings-card__title">项目级 MCP</div>

@@ -25,6 +25,18 @@ function findBinary(): string | null {
 	return cachedBinary;
 }
 
+export interface LightpandaStatus {
+	available: boolean;
+	path?: string;
+}
+
+/** Report whether the optional binary was found; detection is cached until restart. */
+export function lightpandaStatus(): LightpandaStatus {
+	if (process.env.ALLWEAVE_LIGHTPANDA === "off") return { available: false };
+	const binary = findBinary();
+	return binary ? { available: true, path: binary } : { available: false };
+}
+
 function classifyError(error: unknown): NativeToolResult {
 	return {
 		content: `Lightpanda fetch failed: ${error instanceof Error ? error.message : String(error)}`,

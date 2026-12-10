@@ -2,6 +2,7 @@ import type { NativeTool, NativeToolResult } from "@allweave/kernel";
 import type { AppPluginManager } from "../app-plugins.ts";
 import { parseAppPluginManifest } from "../app-plugins.ts";
 import { createBrowserTool } from "../browser.ts";
+import { createLightpandaFetchTool } from "../lightpanda.ts";
 import type { WorkspaceTools } from "../workspaces/workspace-access.ts";
 
 export interface NativeWorkbenchToolInput {
@@ -56,6 +57,8 @@ export async function createNativeWorkbenchTools(input: NativeWorkbenchToolInput
 				return { content, isError: false, ...(images.length ? { images } : {}) };
 			},
 		});
+		const lightpanda = createLightpandaFetchTool(input.browser.hostPolicy());
+		if (lightpanda) tools.push(lightpanda);
 	}
 	if (!appPlugins) return tools;
 	if (input.pluginDevelopment) {

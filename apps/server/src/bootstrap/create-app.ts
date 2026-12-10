@@ -232,7 +232,7 @@ export async function createApp(options: AppOptions) {
 	registerAppPluginRoutes({ app, appPlugins, agents, workspaces, pluginWorkspace });
 	registerWorkspaceRoutes({ app, workspaces, agents, workspaceEvents });
 	registerBrowserRoutes({ app, browser, agents });
-	registerMcpRoutes({ app, mcpTrust, oauth: mcpOAuth, workspaces });
+	registerMcpRoutes({ app, mcpTrust, oauth: mcpOAuth, workspaces, agentDirectory });
 	registerMarketplaceRoutes({ app, marketplace, apps: mcpApps, agents, workspaces });
 	registerSessionRoutes({ app, agents, terminal, tasks, workspaces });
 	// Re-authorize persisted workspaces on every session route, including WebSocket.

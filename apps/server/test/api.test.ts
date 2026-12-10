@@ -387,6 +387,24 @@ test(
 				assert.equal(revoked.statusCode, 200, revoked.body);
 				assert.equal(revoked.json<{ trusted: boolean }>().trusted, false);
 			});
+			await t.test("browser-use preset writes one fixed global MCP entry", async () => {
+				const added = await request("POST", "/api/mcp/presets/browser-use");
+				assert.equal(added.statusCode, 200, added.body);
+				assert.deepEqual(added.json<{ added: boolean; server: string }>(), { added: true, server: "browser-use" });
+				const configFile = join(agentDir, "mcp.json");
+				const config = JSON.parse(await readFile(configFile, "utf8")) as { mcpServers: Record<string, unknown> };
+				assert.deepEqual(config.mcpServers["browser-use"], {
+					command: "uvx",
+					args: ["--from", "browser-use==1.0.12", "browser-use", "--cli-mcp"],
+					enabled: true,
+				});
+				const again = await request("POST", "/api/mcp/presets/browser-use");
+				assert.equal(again.json<{ added: boolean }>().added, false);
+				const rejected = await request("POST", "/api/mcp/presets/unknown");
+				assert.equal(rejected.statusCode, 400, rejected.body);
+				// Keep later sessions in this test from spawning the optional uvx server.
+				await rm(configFile, { force: true });
+			});
 			await t.test("side threads inherit the parent and can be promoted", async () => {
 				const created = await request("POST", `/api/sessions/${first.id}/side-threads`, { title: "侧边讨论" });
 				assert.equal(created.statusCode, 200, created.body);

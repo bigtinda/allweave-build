@@ -184,6 +184,8 @@ packages/kernel 直接依赖内部 protocol、`@earendil-works/pi-agent-core` �
 | X09 | 模型供应商 / 自定义兼容接口：已接入适配，按用户配置启用 | [providers/all.ts](../packages/model/src/providers/all.ts)、[Model 文档](../packages/model/README.md) | 当前注册 42 个内置 provider 入口，名单见下文；逐个跟踪 API、认证、流式、模型能力和价格。SDK 的开源许可不代替供应商服务条款，不新增重复凭据层 |
 | X10 | GitHub Actions：已在活动 workflow 使用 | [.github/workflows](../.github/workflows) | 当前外部 Action 精确提交见下表；更新提交时一起核对权限、运行时、发布说明和对应 LICENSE/NOTICE。archive 工作流仅为历史资料，恢复启用前重新登记 |
 | X11 | 外部字体、图标、二进制与衍生代码 | [public/brand](../apps/web/public/brand)、[第三方通知](../apps/web/public/licenses)、[根 LICENSE](../LICENSE) | Lucide 在 npm 表；QuickJS WASM 在 Sandbox 条目。根 MIT 保留原作者通知。后续外部资源逐项追加来源、提交/版本、许可、分发位置；待核清来源的资源不得标记许可已完成 |
+| X12 | Browser Use：可选 MCP 预设，未随包分发 | [mcp.routes.ts](../apps/server/src/transport/http/mcp.routes.ts)、[设置页](../apps/web/src/features/settings/SettingsView.tsx)、[浏览器集成说明](./BROWSER-INTEGRATIONS.md)、[上游](https://github.com/browser-use/browser-use) | 固定 `browser-use==1.0.12`（[tools/browser-use/requirements.txt](../tools/browser-use/requirements.txt)），由用户本机 `uvx --from browser-use==1.0.12 browser-use --cli-mcp` 启动；MIT。Python 运行时、`uv`、API Key 与云端浏览器均不在安装包内。服务端只保存固定 command/args，不接受调用方注入命令；Dependabot 跟进 PyPI，browser-upstream 工作流每日检查 |
+| X13 | Lightpanda：可选无头抓取二进制，未随包分发 | [lightpanda.ts](../apps/server/src/lightpanda.ts)、[浏览器集成说明](./BROWSER-INTEGRATIONS.md)、[上游](https://github.com/lightpanda-io/browser) | 固定 `1.0.7`（[tools/lightpanda/VERSION](../tools/lightpanda/VERSION)）；**AGPL-3.0**，因此不进入 MIT 安装包，只通过 `LIGHTPANDA_BIN` 或 PATH 探测使用。Windows 无原生二进制，Android 无构建；仅注册只读 `lightpanda_fetch`，仍受浏览器域名策略约束。browser-upstream 工作流每日检查 GitHub release |
 
 当前内置 provider 入口（适配存在，不表示全部账户可用）：
 
@@ -409,6 +411,7 @@ Electron 自带 autoUpdater 的 Windows Squirrel 路线与当前 NSIS 交付方�
 | 2026-12-09 | Pi 内核 | 新增 `v1.8.0`（`867444aa`）；运行时 `pi-agent-core/pi-ai 1.8.0` | `earendil-works/pi` release tag；MIT；源码快照不含 `apps/` | `pi:vendor` 生成 3,696 文件/42.21 MiB 快照；`pi:verify` 树哈希通过；`pi:check` 运行时版本一致；kernel 49 项、server 定向 23 项测试通过 | 已接入 Pi 执行循环、基线、自动跟进脚本和每日工作流；会话/存储/审批仍由本项目维护 | 每日工作流；新 release 时提前 |
 | 2026-12-09 | 手机访问 / N58–N62 | 新增 qrcode 1.5.4、@types/qrcode 1.5.6、Capacitor 9.1.1 | 配对二维码与 Android WebView 壳；MIT | `remote-access` 2 项测试通过；Linux 便携包本地启动并返回 health；Android 由 GitHub Actions 构建 debug APK | Linux 采用便携 tar.gz，Android 采用 Capacitor WebView；本机切换 Pi 内核与三端发布 | 每次远程认证、Android 模板或打包链变更时 |
 | 2026-12-10 | 三端互通 / N63 | 新增 `@capacitor/barcode-scanner` 4.0.1；Dependabot | Android 扫码；Capacitor 9 官方插件；MIT | 移动端 esbuild 打包与 `cap sync` 通过；桌面远程窗口、身份码展示和 Dependabot 配置已接入 | 使用官方扫码插件；桌面端以地址 + 一次性身份码连接；上游更新走 Dependabot + 标签发布 | 每次扫码、Capacitor 或发布流程变更时 |
+| 2026-12-10 | X12 / X13 浏览器集成 | 新增 Browser Use 预设 `1.0.12`、Lightpanda 基线 `1.0.7` | PyPI / GitHub release；Browser Use MIT，Lightpanda AGPL-3.0 | `lightpanda.test.ts` 覆盖可选探测、Markdown 输出与域名策略拦截；`npm run check` 通过 | Browser Use 走可选 MCP 预设，Lightpanda 走用户自装二进制；均不分发运行时，browser-upstream 工作流每日检查 | 每日工作流；上游 CLI/MCP 参数或许可变化时提前 |
 
 ### 2026-11-18：成熟组件替换结果
 

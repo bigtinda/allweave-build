@@ -1239,10 +1239,35 @@ function McpSection({ workspaceId }: { workspaceId: string }) {
 		onSuccess: () => void mcp.refetch(),
 		onError: (error) => toast.push(errorMessage(error), "error"),
 	});
+	const addBrowserUse = useMutation({
+		mutationFn: () => api<{ added: boolean; server: string }>("/mcp/presets/browser-use", {}),
+		onSuccess: (result) =>
+			toast.push(
+				result.added ? "Browser Use 已写入全局 mcp.json，新会话生效" : "全局 mcp.json 已有 Browser Use 配置",
+			),
+		onError: (error) => toast.push(errorMessage(error), "error"),
+	});
 	return (
 		<SettingsPage title="MCP 与浏览器" description="管理项目级 MCP 信任与世界浏览器的允许域名">
 			<div className="settings-columns">
 				<div className="settings-main">
+					<div className="settings-card">
+						<div className="settings-card__title">推荐：Browser Use</div>
+						<div className="settings-card__hint">
+							可选 MCP 预设：browser-use 1.0.12，通过 uvx 启动，需要本机安装 uv。首次使用可运行 browser-use auth
+							login 或设置 BROWSER_USE_API_KEY。写入全局 agent 的 mcp.json，新会话生效。
+						</div>
+						<div className="settings-save">
+							<Button
+								variant="primary"
+								onClick={() => addBrowserUse.mutate()}
+								disabled={addBrowserUse.isPending}
+							>
+								{addBrowserUse.isPending ? "写入中…" : "添加 Browser Use"}
+							</Button>
+							<span className="settings-save__hint">不会覆盖已有同名配置</span>
+						</div>
+					</div>
 					<div className="settings-card">
 						<div className="settings-card__title">项目级 MCP</div>
 						{mcp.isLoading ? (

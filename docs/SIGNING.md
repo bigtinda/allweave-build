@@ -17,7 +17,13 @@ gh secret set ALLWEAVE_GPG_PRIVATE_KEY --repo bigtinda/allweave-build < key.b64
 gh secret set ALLWEAVE_GPG_PASSPHRASE --repo bigtinda/allweave-build   # 生成密钥时设置的密码
 ```
 
-公钥应提交到 `site/allweave-build-release.asc` 并公布指纹；私钥只能保存在 secret 中，不能入库。
+公钥已提交到 `site/allweave-build-release.asc`，指纹：
+
+```
+7211 E3CC 9A6E 5F01 D35E  D80C 0A87 16A4 152A 036D
+```
+
+私钥只能保存在 secret 中，不能入库。
 
 ## 校验
 

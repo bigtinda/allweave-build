@@ -11,6 +11,7 @@
 - 工具：`browser_exec`、`browser_screenshot`、`browser_login`、`browser_feedback`
 - 设置页“MCP 与浏览器 → 推荐：Browser Use”可把预设写入全局 agent 的 `mcp.json`；不会覆盖同名配置。
 - 前置：本机安装 `uv`/Python；首次使用可运行 `browser-use auth login` 或设置 `BROWSER_USE_API_KEY`。
+- 诊断：`uvx --from browser-use==1.0.12 browser-use --doctor` 检查安装、daemon 和浏览器。
 - 默认使用本机 Chrome；没有显示环境时由 browser-use 启动临时 Chromium。
 
 Browser Use 有独立的 agent 循环和云端浏览器付费能力。不要把它当作内核替代；需要本地、可审计的会话时继续使用 Build 自己的 agent loop。

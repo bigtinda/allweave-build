@@ -4,11 +4,12 @@
 
 ## 自动跟进
 
-- **Dependabot**（`.github/dependabot.yml`）每天检查根 npm、`apps/mobile` npm、Android Gradle 和 GitHub Actions。
+- **Dependabot**（`.github/dependabot.yml`）每天检查根 npm、`apps/mobile` npm、Android Gradle、Browser Use 的 pip 依赖和 GitHub Actions。
   - 固定精确版本；不自动合并。
-  - 分组为 `root-npm`、`mobile-npm`、`android-gradle`、`actions`。
+  - 分组为 `root-npm`、`mobile-npm`、`android-gradle`、`browser-use`、`actions`。
   - 忽略内部 `@allweave/*`。
 - **Pi 内核**（`.github/workflows/pi-upstream.yml`）每天检查上游 release 和 `main`，校验 vendor 树与运行时版本，有新 release 时创建/更新 `pi-upstream` issue。
+- **可选浏览器**（`.github/workflows/browser-upstream.yml`）每天检查 PyPI 的 `browser-use` 和 Lightpanda GitHub release，并校验 MCP 预设版本与 `tools/browser-use/requirements.txt` 一致；有新版本时创建/更新 `browser-upstream` issue。
 - **CI**（`.github/workflows/ci.yml`）在 Windows 上执行 `npm ci`、`build:offline`、`check`、构建前端和测试。
 - **依赖漏洞**由现有 `npm-audit.yml` 跟进。
 
@@ -48,4 +49,6 @@ Dependabot 只负责提出升级 PR，不替项目决定发布时间。主版本
 | Android 壳 | Capacitor 9 | Dependabot + Gradle/npm 构建 |
 | 二维码扫描 | `@capacitor/barcode-scanner` | Dependabot + Android APK |
 | 二维码生成 | `qrcode` | Dependabot |
+| Browser Use（可选 MCP） | `browser-use`（uvx 启动） | Dependabot + `browser-upstream` |
+| Lightpanda（可选抓取） | `lightpanda` 二进制 | `browser-upstream` |
 | 安装包 | NSIS（Windows）、tar.gz（Linux） | 发布工作流 |

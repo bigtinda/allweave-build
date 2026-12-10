@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { AgentService } from "../../agent.ts";
 import { type BrowserService, browserCommand } from "../../browser.ts";
-import { lightpandaStatus } from "../../lightpanda.ts";
+import { headlessStatus } from "../../headless.ts";
 import { HttpError } from "../../security.ts";
 import { registerBrowserStream } from "../websocket/browser-stream.ts";
 import { idParams } from "./schemas.ts";
@@ -19,7 +19,7 @@ export function registerBrowserRoutes(options: BrowserRoutesOptions): void {
 	app.get("/api/browser-hosts", async () => ({
 		allowed: browser.hostPolicy().list(),
 	}));
-	app.get("/api/browser/lightpanda", async () => lightpandaStatus());
+	app.get("/api/browser/headless", async () => headlessStatus());
 	app.post("/api/browser-hosts", async (request) => {
 		const { host } = z.object({ host: z.string().trim().min(1).max(253) }).parse(request.body);
 		return { allowed: await browser.hostPolicy().allow(host) };

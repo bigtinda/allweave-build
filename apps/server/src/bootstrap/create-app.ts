@@ -17,7 +17,7 @@ import { McpOAuthService } from "../mcp-oauth.ts";
 import { McpTrustStore } from "../mcp-trust.ts";
 import { KernelSessionStore } from "../persistence/kernel-session-store.ts";
 import { ProviderManager } from "../providers.ts";
-import { RemoteAccess } from "../remote-access.ts";
+import { isTunnelRequest, RemoteAccess } from "../remote-access.ts";
 import { HttpError, tokenMatches } from "../security.ts";
 import { TerminalService } from "../sessions/terminal.ts";
 import { StorageManager } from "../storage.ts";
@@ -31,6 +31,7 @@ import { registerProviderRoutes } from "../transport/http/providers.routes.ts";
 import { registerResourceRoutes } from "../transport/http/resources.routes.ts";
 import { authorizeSessionWorkspace, registerSessionRoutes } from "../transport/http/sessions.routes.ts";
 import { registerWorkspaceRoutes } from "../transport/http/workspaces.routes.ts";
+import { TunnelService } from "../tunnel/service.ts";
 import { UpdateChecker } from "../update.ts";
 import { KERNEL_VERSION } from "../version.ts";
 import { WorkspaceEvents } from "../workspace-events.ts";
@@ -53,6 +54,8 @@ export interface AppOptions {
 export async function createApp(options: AppOptions) {
 	const desktop = process.env.ALLWEAVE_DESKTOP === "1";
 	const desktopShutdownToken = process.env.ALLWEAVE_SHUTDOWN_TOKEN ?? "";
+	const tunnel = new TunnelService({ directory: options.directory });
+	await tunnel.load();
 	const remote = await RemoteAccess.create({
 		directory: options.directory,
 		port: options.port,
@@ -66,6 +69,7 @@ export async function createApp(options: AppOptions) {
 		extraOrigins: process.env.ALLWEAVE_REMOTE_ORIGINS?.split(",")
 			.map((entry) => entry.trim())
 			.filter(Boolean),
+		tunnelUrl: () => tunnel.status().url,
 	});
 	const allowedOrigins = new Set([...remote.allowedOrigins(), "http://127.0.0.1:5173"]);
 	const allowedHosts = new Set([...remote.allowedHosts(), "127.0.0.1:5173"]);
@@ -130,10 +134,15 @@ export async function createApp(options: AppOptions) {
 		reply.header("Referrer-Policy", "no-referrer");
 		reply.header("X-Frame-Options", request.url.split("?")[0] === "/mcp-app.html" ? "SAMEORIGIN" : "DENY");
 		reply.header("Cache-Control", "no-store");
-		if (!allowedHosts.has(request.headers.host ?? "")) throw new HttpError(403, "Host is not allowed");
+		const host = request.headers.host ?? "";
+		if (!allowedHosts.has(host) && !remote.allowedHosts().includes(host)) {
+			throw new HttpError(403, "Host is not allowed");
+		}
 		const origin = request.headers.origin;
-		if (origin && !allowedOrigins.has(origin)) throw new HttpError(403, "Origin is not allowed");
-		const local = remote.isTrustedLocal(request.ip);
+		if (origin && !allowedOrigins.has(origin) && !remote.allowedOrigins().includes(origin)) {
+			throw new HttpError(403, "Origin is not allowed");
+		}
+		const local = !isTunnelRequest(request) && remote.isTrustedLocal(request.ip);
 		const health = request.url.split("?")[0] === "/api/health";
 		const apiOrWebSocket = request.url.startsWith("/api/") || request.url.startsWith("/ws/");
 		const authorized = !apiOrWebSocket || health || remote.authorize(request);
@@ -145,7 +154,7 @@ export async function createApp(options: AppOptions) {
 		}
 		if (apiOrWebSocket) {
 			if (!health && !authorized) throw new HttpError(401, "Remote access requires pairing");
-			if (!remote.isEnabled() || local) {
+			if (local) {
 				const sameLocalOrigin = origin
 					? allowedOrigins.has(origin)
 					: request.headers["sec-fetch-site"] === "same-origin";
@@ -181,10 +190,21 @@ export async function createApp(options: AppOptions) {
 		status: "ok",
 		kernel: KERNEL_VERSION,
 	}));
-	app.get("/api/remote/status", async (request) => remote.status(remote.isTrustedLocal(request.ip)));
+	app.get("/api/remote/status", async (request) => ({
+		...remote.status(!isTunnelRequest(request) && remote.isTrustedLocal(request.ip)),
+		tunnel: tunnel.status(),
+	}));
+	app.post("/api/remote/tunnel", async (request) => {
+		const { enabled } = z.object({ enabled: z.boolean() }).parse(request.body);
+		return tunnel.setEnabled(enabled);
+	});
 	app.post("/api/remote/pair", async (request) => {
-		if (!remote.isEnabled()) throw new HttpError(409, "Remote access is not enabled");
-		const local = remote.isTrustedLocal(request.ip);
+		const tunneled = tunnel.status();
+		if (!remote.isEnabled() && !tunneled.enabled) throw new HttpError(409, "Remote access is not enabled");
+		if (tunneled.enabled && tunneled.state !== "online") {
+			throw new HttpError(409, "隧道尚未连接，请稍后重试");
+		}
+		const local = !isTunnelRequest(request) && remote.isTrustedLocal(request.ip);
 		const pairing = remote.issuePairing();
 		return {
 			...pairing,
@@ -227,7 +247,11 @@ export async function createApp(options: AppOptions) {
 		authentication: "Server credentials and environment variables; never sent to the browser",
 	}));
 	registerProviderRoutes({ app, providers });
-	const update = new UpdateChecker({ manifestUrl: process.env.ALLWEAVE_UPDATE_MANIFEST_URL });
+	const update = new UpdateChecker({
+		directory: options.directory,
+		currentVersion: process.env.ALLWEAVE_APP_VERSION,
+		repo: process.env.ALLWEAVE_UPDATE_REPO,
+	});
 	registerResourceRoutes({ app, storage, agents, workspaces, agentDirectory, update });
 	registerAppPluginRoutes({ app, appPlugins, agents, workspaces, pluginWorkspace });
 	registerWorkspaceRoutes({ app, workspaces, agents, workspaceEvents });
@@ -254,7 +278,7 @@ export async function createApp(options: AppOptions) {
 		sessions.close();
 		store.close();
 	});
-	return { app, remote };
+	return { app, remote, tunnel };
 }
 
 /** Authorized workspace roots of the workbench. */

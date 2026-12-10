@@ -4,7 +4,8 @@ const releasePage = `https://github.com/${repository}/releases/latest`;
 
 const platforms = {
 	windows: /-windows-x64-setup\.exe$/i,
-	linux: /-linux-x64\.tar\.gz$/i,
+	linux: /-linux-amd64\.deb$/i,
+	linuxRpm: /-linux-x86_64\.rpm$/i,
 	android: /-android-debug\.apk$/i,
 };
 
@@ -87,7 +88,11 @@ async function loadRelease() {
 		}
 		const windows = release.assets?.find((entry) => platforms.windows.test(entry.name));
 		if (windows) setLink("#download-top", windows.browser_download_url);
-		for (const platform of Object.keys(platforms)) showAsset(platform, release);
+		showAsset("windows", release);
+		showAsset("linux", release);
+		showAsset("android", release);
+		const rpm = release.assets?.find((entry) => platforms.linuxRpm.test(entry.name));
+		setLink("[data-download="linux-rpm"]", rpm ? rpm.browser_download_url : releasePage);
 	} catch (error) {
 		console.warn("Latest release is unavailable", error);
 		setText("#latest-version", "暂时无法读取");

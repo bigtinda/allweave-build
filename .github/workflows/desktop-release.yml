@@ -115,13 +115,23 @@ jobs:
         run: node desktop/package-shell.mjs --platform linux --out desktop/dist/electron-linux
       - name: Stage Linux runtime
         run: node desktop/stage-runtime.mjs --platform linux --npm-package "$(npm root -g)/npm"
-      - name: Upload Linux artifact
+      - name: Install nfpm
+        run: |
+          curl -fsSL --retry 5 -o nfpm.tar.gz https://github.com/goreleaser/nfpm/releases/download/v2.49.1/nfpm_2.49.1_Linux_x86_64.tar.gz
+          echo "381db5efc5b65219f14b91aae0493577191ac399d1108abd5d1387a6ff900dd6  nfpm.tar.gz" | sha256sum -c -
+          tar -xzf nfpm.tar.gz nfpm
+          sudo install -m 0755 nfpm /usr/local/bin/nfpm
+      - name: Build deb and rpm
+        run: node desktop/build-linux-packages.mjs --nfpm /usr/local/bin/nfpm
+      - name: Upload Linux artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: linux-portable
+          name: linux-packages
           path: |
-            desktop/dist/AllWeaveBuild-${{ needs.version.outputs.version }}-linux-x64.tar.gz
-            desktop/dist/AllWeaveBuild-${{ needs.version.outputs.version }}-linux-x64.tar.gz.sha256
+            desktop/dist/AllWeaveBuild-${{ needs.version.outputs.version }}-linux-amd64.deb
+            desktop/dist/AllWeaveBuild-${{ needs.version.outputs.version }}-linux-amd64.deb.sha256
+            desktop/dist/AllWeaveBuild-${{ needs.version.outputs.version }}-linux-x86_64.rpm
+            desktop/dist/AllWeaveBuild-${{ needs.version.outputs.version }}-linux-x86_64.rpm.sha256
           if-no-files-found: error
 
   build-android:

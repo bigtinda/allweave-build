@@ -66,6 +66,7 @@ const SECTIONS: Array<{ id: SettingsSection; label: string; icon: typeof Setting
 	{ id: "mcp", label: "MCP 与浏览器", icon: Globe },
 	{ id: "remote", label: "手机访问", icon: Smartphone },
 	{ id: "connect", label: "连接远程主机", icon: MonitorSmartphone },
+	{ id: "update", label: "更新", icon: RefreshCw },
 	{ id: "storage", label: "存储与备份", icon: Database },
 	{ id: "usage", label: "用量与计费", icon: HardDrive },
 ];
@@ -117,9 +118,11 @@ function sectionTitle(id: SettingsSection): { title: string; description: string
 		case "mcp":
 			return { title: "MCP 与浏览器", description: "管理项目级 MCP 信任、可选浏览器部件与允许域名" };
 		case "remote":
-			return { title: "手机访问", description: "在同一局域网内用手机浏览器查看会话、发送消息并处理审批" };
+			return { title: "手机访问", description: "用局域网或 OpenTunnel 互联网隧道连接手机和其他电脑" };
 		case "connect":
 			return { title: "连接远程主机", description: "使用另一台 Windows/Linux 主机的访问地址和身份码打开远程工作台" };
+		case "update":
+			return { title: "更新", description: "检查并下载适用于本机的安装包" };
 		case "storage":
 			return { title: "存储与备份", description: "查看本机会话数据占用，压缩或导出可迁移的备份" };
 		case "usage":
@@ -821,6 +824,14 @@ interface RemoteStatusView {
 	urls: string[];
 	publicUrl?: string;
 	password?: string;
+	tunnel: TunnelView;
+}
+
+interface TunnelView {
+	enabled: boolean;
+	state: "disabled" | "starting" | "online" | "error";
+	url?: string;
+	message?: string;
 }
 
 interface PairingView {
@@ -837,6 +848,7 @@ function RemoteSection() {
 	const status = useQuery({
 		queryKey: ["remote-status"],
 		queryFn: () => api<RemoteStatusView>("/remote/status"),
+		refetchInterval: (query) => (query.state.data?.tunnel.state === "starting" ? 2_000 : false),
 	});
 	const [pairing, setPairing] = useState<PairingView>();
 	const [qr, setQr] = useState<string>();
@@ -848,17 +860,70 @@ function RemoteSection() {
 		},
 		onError: (error) => toast.push(errorMessage(error), "error"),
 	});
+	const tunnel = useMutation({
+		mutationFn: (enabled: boolean) => api<TunnelView>("/remote/tunnel", { enabled }),
+		onSuccess: (value) => {
+			toast.push(value.enabled ? "正在建立互联网隧道…" : "已关闭互联网访问");
+			void status.refetch();
+		},
+		onError: (error) => toast.push(errorMessage(error), "error"),
+	});
 	const data = status.data;
+	const tunnelView = data?.tunnel;
+	const online = Boolean(tunnelView?.url) || Boolean(data?.enabled);
 	return (
-		<SettingsPage title="手机访问" description="在同一局域网内用手机浏览器查看会话、发送消息并处理审批">
+		<SettingsPage title="手机访问" description="用局域网或 OpenTunnel 互联网隧道连接手机和其他电脑">
 			<div className="settings-columns settings-columns--single">
 				<div className="settings-main">
 					<div className="settings-card">
-						<div className="settings-card__title">远程访问</div>
+						<div className="settings-card__title">互联网访问（OpenTunnel）</div>
 						<div className="kv">
 							<span className="kv__k">状态</span>
-							<span className="kv__v">{data?.enabled ? "已启用" : "未启用（默认只监听本机）"}</span>
+							<span className="kv__v">
+								{tunnelView?.state === "online"
+									? "已连接"
+									: tunnelView?.state === "starting"
+										? "正在建立隧道…"
+										: tunnelView?.state === "error"
+											? `连接失败${tunnelView.message ? `：${tunnelView.message}` : ""}`
+											: "未启用"}
+							</span>
 						</div>
+						{tunnelView?.url ? (
+							<div className="kv">
+								<span className="kv__k">公网地址</span>
+								<span className="kv__v mono">{tunnelView.url}</span>
+							</div>
+						) : null}
+						<div className="settings-card__hint">
+							和 OpenCode 一样通过 OpenTunnel 中继暴露本机服务，不需要 Tailscale、虚拟局域网或路由器端口映射。TLS
+							在主机本地终结，中继看不到明文；访问仍需要密码或一次性配对链接。
+						</div>
+						<div className="settings-save">
+							<Button
+								variant={tunnelView?.enabled ? "secondary" : "primary"}
+								onClick={() => {
+									if (tunnelView?.enabled) {
+										tunnel.mutate(false);
+										return;
+									}
+									if (
+										window.confirm(
+											"这会把本机 Build 服务暴露到互联网。流量经 OpenTunnel 中继，但 TLS 在本地终结，访问需要密码。继续？",
+										)
+									) {
+										tunnel.mutate(true);
+									}
+								}}
+								disabled={tunnel.isPending || tunnelView?.state === "starting"}
+							>
+								{tunnel.isPending ? "处理中…" : tunnelView?.enabled ? "关闭互联网访问" : "开启互联网访问"}
+							</Button>
+							<span className="settings-save__hint">设置会保存，重启后自动重连</span>
+						</div>
+					</div>
+					<div className="settings-card">
+						<div className="settings-card__title">本机访问</div>
 						<div className="kv">
 							<span className="kv__k">监听</span>
 							<span className="kv__v mono">{data ? `${data.host}:${data.port}` : "—"}</span>
@@ -874,29 +939,30 @@ function RemoteSection() {
 							</div>
 						) : null}
 						<div className="settings-card__hint">
-							手机与电脑需要在同一局域网。不要把端口直接暴露到公网；跨网络请使用可信隧道或 VPN。
+							局域网直连需要 ALLWEAVE_REMOTE=1 和 ALLWEAVE_HOST=0.0.0.0；不需要时可只用上面的隧道。
 						</div>
+						{data?.urls.filter((url) => !url.includes("opentunnel") && !url.includes("127.0.0.1")).length ? (
+							<div className="kv">
+								<span className="kv__k">局域网地址</span>
+								<span className="kv__v mono">
+									{data.urls
+										.filter((url) => !url.includes("opentunnel") && !url.includes("127.0.0.1"))
+										.join("  ")}
+								</span>
+							</div>
+						) : null}
 					</div>
-					{data?.enabled ? (
-						<>
-							<div className="settings-card">
-								<div className="settings-card__title">局域网地址</div>
-								{data.urls.map((url) => (
-									<div className="kv" key={url}>
-										<span className="kv__k">地址</span>
-										<span className="kv__v mono">{url}</span>
-									</div>
-								))}
-								<div className="settings-save">
-									<Button variant="primary" onClick={() => pair.mutate()} disabled={pair.isPending}>
-										{pair.isPending ? "生成中…" : "生成配对链接"}
-									</Button>
-									<span className="settings-save__hint">链接 5 分钟内有效，只能使用一次</span>
-								</div>
+					{online ? (
+						<div className="settings-card">
+							<div className="settings-card__title">配对</div>
+							<div className="settings-save">
+								<Button variant="primary" onClick={() => pair.mutate()} disabled={pair.isPending}>
+									{pair.isPending ? "生成中…" : "生成配对链接与二维码"}
+								</Button>
+								<span className="settings-save__hint">链接 5 分钟内有效，只能使用一次</span>
 							</div>
 							{pairing ? (
-								<div className="settings-card">
-									<div className="settings-card__title">扫码配对</div>
+								<div style={{ display: "grid", gap: 12, marginTop: 12 }}>
 									{qr ? (
 										<img
 											src={qr}
@@ -914,7 +980,7 @@ function RemoteSection() {
 										{pairing.link}
 									</div>
 									<div className="settings-card__hint">
-										链接在 {new Date(pairing.expiresAt).toLocaleTimeString()} 前有效。配对成功后手机会获得 30
+										链接在 {new Date(pairing.expiresAt).toLocaleTimeString()} 前有效。配对成功后设备获得 30
 										天会话；过期后重新生成即可。
 									</div>
 									<Button
@@ -929,26 +995,14 @@ function RemoteSection() {
 									</Button>
 								</div>
 							) : null}
-						</>
+						</div>
 					) : (
 						<div className="settings-card">
-							<div className="settings-card__title">启用方式</div>
-							<div className="settings-card__hint">在启动服务的环境中设置以下变量，然后重启 Build：</div>
-							<pre className="mono" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-								{"ALLWEAVE_REMOTE=1\nALLWEAVE_HOST=0.0.0.0\nALLWEAVE_REMOTE_PASSWORD=<自定义密码>"}
-							</pre>
 							<div className="settings-card__hint">
-								未设置密码时会自动生成并保存在数据目录的 remote-access.json
-								中。配对链接由主机生成，手机不需要安装额外软件。
+								先开启互联网访问，或按上面的局域网方式启动服务，然后生成一次性配对链接。
 							</div>
-							<Button onClick={() => void status.refetch()}>重新检查</Button>
 						</div>
 					)}
-					{data?.enabled && !data.password ? (
-						<div className="settings-card">
-							<div className="settings-card__hint">密码只在主机本机的设置页面显示；在手机上请使用配对链接。</div>
-						</div>
-					) : null}
 					<div className="settings-save">
 						<Button onClick={() => void client.invalidateQueries({ queryKey: ["remote-status"] })}>
 							刷新状态
@@ -1218,9 +1272,9 @@ function McpSection({ workspaceId }: { workspaceId: string }) {
 		enabled: Boolean(workspaceId),
 		queryFn: () => api<McpTrustStatus>(`/mcp/project?workspaceId=${workspaceId}`),
 	});
-	const lightpanda = useQuery({
-		queryKey: ["lightpanda"],
-		queryFn: () => api<{ available: boolean; path?: string }>("/browser/lightpanda"),
+	const headless = useQuery({
+		queryKey: ["headless"],
+		queryFn: () => api<{ available: boolean; engine?: "lightpanda" | "edge"; path?: string }>("/browser/headless"),
 	});
 	const addHost = useMutation({
 		mutationFn: () => api("/browser-hosts", { host: host.trim() }),
@@ -1273,24 +1327,29 @@ function McpSection({ workspaceId }: { workspaceId: string }) {
 						</div>
 					</div>
 					<div className="settings-card">
-						<div className="settings-card__title">Lightpanda（可选无头抓取）</div>
-						{lightpanda.isLoading ? (
+						<div className="settings-card__title">内置无头浏览器</div>
+						{headless.isLoading ? (
 							<div className="settings-loading">
 								<Spinner /> 正在检测…
 							</div>
-						) : lightpanda.isError ? (
-							<div className="settings-empty">{errorMessage(lightpanda.error)}</div>
-						) : lightpanda.data?.available ? (
+						) : headless.isError ? (
+							<div className="settings-empty">{errorMessage(headless.error)}</div>
+						) : headless.data?.engine === "lightpanda" ? (
 							<>
 								<div className="settings-card__hint">
-									已注册只读工具 lightpanda_fetch，把公开网页转成 Markdown。仍受浏览器域名策略约束。
+									内置 Lightpanda，注册只读工具 web_fetch，把公开网页转成 Markdown。AGPL-3.0，随安装包分发，
+									源码对应 tools/lightpanda/checksums.json 记录的 tag；仍受浏览器域名策略约束。
 								</div>
-								<div className="settings-card__hint mono">{lightpanda.data.path}</div>
+								<div className="settings-card__hint mono">{headless.data.path}</div>
 							</>
+						) : headless.data?.engine === "edge" ? (
+							<div className="settings-card__hint">
+								当前平台没有原生 Lightpanda，使用系统 Edge/Chrome 无头模式，注册只读工具
+								web_fetch。仍受浏览器域名策略约束。
+							</div>
 						) : (
 							<div className="settings-card__hint">
-								未检测到 Lightpanda。从上游 Releases 下载 Linux/macOS 二进制，设置 LIGHTPANDA_BIN 或加入 PATH
-								后重启。Windows 需通过 WSL 或 Docker 提供；AGPL-3.0，不随安装包分发。
+								当前平台没有可用的无头引擎。设置 ALLWEAVE_HEADLESS=off 可显式关闭。
 							</div>
 						)}
 					</div>
@@ -1589,7 +1648,130 @@ interface UpdateStatus {
 	latestVersion?: string;
 	available: boolean;
 	downloadUrl?: string;
+	notes?: string;
 	message?: string;
+	asset?: { name: string; size: number; url: string; digest?: string };
+	downloaded?: { name: string; path: string; size: number; verified: boolean };
+}
+
+function UpdateSection() {
+	const toast = useToast();
+	const status = useQuery({
+		queryKey: ["update"],
+		queryFn: () => api<UpdateStatus>("/update"),
+		staleTime: 60_000,
+		refetchInterval: 24 * 60 * 60_000,
+	});
+	const check = useMutation({
+		mutationFn: () => api<UpdateStatus>("/update?force=true"),
+		onSuccess: (value) => {
+			void status.refetch();
+			toast.push(
+				value.available ? `发现新版本 ${value.latestVersion ?? ""}` : (value.message ?? "当前已是最新版本"),
+			);
+		},
+		onError: (error) => toast.push(errorMessage(error), "error"),
+	});
+	const download = useMutation({
+		mutationFn: () => api<UpdateStatus>("/update/download", {}),
+		onSuccess: (value) => {
+			void status.refetch();
+			toast.push(
+				value.downloaded?.verified ? "安装包已下载并通过校验" : (value.message ?? "安装包已下载但校验失败"),
+			);
+		},
+		onError: (error) => toast.push(errorMessage(error), "error"),
+	});
+	const open = useMutation({
+		mutationFn: () => api<UpdateStatus>("/update/open", {}),
+		onSuccess: () => toast.push("已用系统安装器打开安装包"),
+		onError: (error) => toast.push(errorMessage(error), "error"),
+	});
+	const data = status.data;
+	const busy = check.isPending || download.isPending || open.isPending;
+	return (
+		<SettingsPage title="更新" description="检查并下载适用于本机的安装包">
+			<div className="settings-columns settings-columns--single">
+				<div className="settings-main">
+					<div className="settings-card">
+						<div className="settings-card__title">版本</div>
+						<div className="kv">
+							<span className="kv__k">当前版本</span>
+							<span className="kv__v mono">{data?.currentVersion ?? "—"}</span>
+						</div>
+						<div className="kv">
+							<span className="kv__k">最新版本</span>
+							<span className="kv__v mono">{data?.latestVersion ?? (status.isLoading ? "检查中…" : "—")}</span>
+						</div>
+						<div className="kv">
+							<span className="kv__k">操作</span>
+							<span className="kv__v">
+								<Button variant="primary" onClick={() => check.mutate()} disabled={busy}>
+									{check.isPending ? "检查中…" : "检查更新"}
+								</Button>
+							</span>
+						</div>
+						{data?.message ? <div className="settings-card__hint">{data.message}</div> : null}
+						{data?.asset ? (
+							<div className="settings-card__hint mono">
+								{data.asset.name}
+								{data.asset.size ? ` · ${(data.asset.size / 1024 / 1024).toFixed(1)} MB` : ""}
+							</div>
+						) : null}
+					</div>
+					{data?.available ? (
+						<div className="settings-card">
+							<div className="settings-card__title">下载与安装</div>
+							<div className="settings-card__hint">
+								直接下载当前平台对应的安装包（Windows exe、Linux deb/rpm），下载后使用系统安装器打开。
+							</div>
+							<div className="settings-save">
+								<Button onClick={() => download.mutate()} disabled={busy || !data.asset}>
+									{download.isPending ? "下载中…" : data.downloaded ? "重新下载" : "下载安装包"}
+								</Button>
+								{data.downloaded ? (
+									<Button
+										variant="primary"
+										onClick={() => open.mutate()}
+										disabled={busy || !data.downloaded.verified}
+									>
+										{open.isPending ? "打开中…" : "打开安装包"}
+									</Button>
+								) : null}
+								<span className="settings-save__hint">
+									{data.downloaded?.verified ? "SHA-256 校验通过" : "下载后自动校验 SHA-256"}
+								</span>
+							</div>
+							{data.downloaded ? (
+								<div className="settings-card__hint mono" style={{ wordBreak: "break-all" }}>
+									{data.downloaded.path}
+								</div>
+							) : null}
+							{data.notes ? (
+								<pre
+									className="mono"
+									style={{ margin: 0, whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}
+								>
+									{data.notes}
+								</pre>
+							) : null}
+							{data.downloadUrl ? (
+								<Button onClick={() => window.open(data.downloadUrl, "_blank", "noopener,noreferrer")}>
+									打开发行页
+								</Button>
+							) : null}
+						</div>
+					) : null}
+					<div className="settings-card">
+						<div className="settings-card__hint">
+							更新检查使用 GitHub Releases API，启动后自动检查并每 24
+							小时刷新一次；默认不自动安装，需要用户确认。
+						</div>
+					</div>
+				</div>
+			</div>
+		</SettingsPage>
+	);
 }
 
 export function SettingsView({
@@ -1612,7 +1794,6 @@ export function SettingsView({
 	leftOpen: boolean;
 }) {
 	const client = useQueryClient();
-	const toast = useToast();
 	const rootRef = useRef<HTMLDivElement>(null);
 	const containerWidth = useElementWidth(rootRef);
 	const [navPref, setNavPref] = useStoredPaneWidth("settings.nav", 236);
@@ -1620,14 +1801,6 @@ export function SettingsView({
 	const maxNav = Math.max(minNav, Math.min(360, (containerWidth || 1200) - 480));
 	const navWidth = clampPaneWidth(navPref, minNav, maxNav);
 	const paneStyle = { "--left-w": leftOpen ? `${navWidth}px` : "0px" } as CSSProperties;
-	const update = useMutation({
-		mutationFn: () => api<UpdateStatus>("/update?force=true"),
-		onSuccess: (status) => {
-			if (status.available) toast.push(`发现新版本 ${status.latestVersion ?? ""}，可在发行页下载`);
-			else toast.push(status.message ?? "当前已是最新版本");
-		},
-		onError: (error) => toast.push(errorMessage(error), "error"),
-	});
 	const section = useAppStore((state) => state.settingsSection);
 	const setSection = useAppStore((state) => state.setSettingsSection);
 	const setPanel = useAppStore((state) => state.setPanel);
@@ -1680,8 +1853,8 @@ export function SettingsView({
 				<div className="settings-nav__foot">
 					<span>Build · 本地工作台</span>
 					<span className="mono">内核 {settings.data?.kernel.version ?? "—"}</span>
-					<button type="button" className="link settings-nav__update" onClick={() => update.mutate()}>
-						{update.isPending ? "正在检查…" : "检查更新"}
+					<button type="button" className="link settings-nav__update" onClick={() => setSection("update")}>
+						检查更新
 					</button>
 				</div>
 			</aside>
@@ -1725,6 +1898,8 @@ export function SettingsView({
 					<RemoteSection />
 				) : section === "connect" ? (
 					<RemoteConnectSection />
+				) : section === "update" ? (
+					<UpdateSection />
 				) : section === "storage" ? (
 					<StorageSection storage={storage} onRefresh={onRefreshStorage} />
 				) : (

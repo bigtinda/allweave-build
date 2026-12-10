@@ -120,6 +120,14 @@ function AppShell() {
 		queryKey: ["usage"],
 		queryFn: () => api<UsageSummary>("/usage"),
 	});
+	// Startup check; the settings page shares this cache and can force a refresh.
+	useQuery({
+		queryKey: ["update"],
+		queryFn: () => api("/update"),
+		staleTime: 6 * 60 * 60_000,
+		refetchInterval: 24 * 60 * 60_000,
+		retry: false,
+	});
 
 	useEffect(() => {
 		useEditorStore.getState().reset(workspace?.id ?? "");

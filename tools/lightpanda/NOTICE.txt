@@ -1,0 +1,25 @@
+Lightpanda browser (bundled, unmodified binary)
+===============================================
+
+This product redistributes the Lightpanda headless browser binary on Linux:
+
+- Upstream: https://github.com/lightpanda-io/browser
+- Version: see VERSION (pinned release tag)
+- Corresponding source: https://github.com/lightpanda-io/browser/tree/<VERSION>
+  (replace <VERSION> with the contents of the VERSION file)
+- Original source of each asset: recorded in checksums.json
+- Modifications: none. The binary is downloaded from the upstream GitHub
+  release and verified by SHA-256 before packaging.
+
+Lightpanda is licensed under the GNU Affero General Public License, version 3.
+The full license text is included as LICENSE-AGPL-3.0.txt.
+
+Written offer: the distributor of this product will provide the complete
+corresponding source code for the bundled Lightpanda binary, on a medium
+customarily used for software interchange, for no more than the cost of
+physically performing the source distribution. Request it through the issue
+tracker of the product repository, or download the pinned tag above.
+
+Windows and macOS do not have a native Lightpanda build. On those platforms the
+application uses the locally installed Microsoft Edge or Google Chrome in
+headless mode through Playwright, which is not part of this notice.

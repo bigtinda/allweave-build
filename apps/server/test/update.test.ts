@@ -1,94 +1,154 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { UpdateChecker } from "../src/update.ts";
-import { KERNEL_VERSION } from "../src/version.ts";
+import { assetPattern, UpdateChecker } from "../src/update.ts";
 
-async function manifestServer(body: unknown, status = 200): Promise<{ url: string; close: () => Promise<void> }> {
+function newerVersion(): string {
+	return "9.9.9";
+}
+
+function assetName(version: string): string {
+	const candidates = [
+		`AllWeaveBuild-${version}-windows-x64-setup.exe`,
+		`AllWeaveBuild-${version}-linux-amd64.deb`,
+		`AllWeaveBuild-${version}-linux-x86_64.rpm`,
+	];
+	const match = candidates.find((name) =>
+		assetPattern(version, process.platform as NodeJS.Platform, process.arch).test(name),
+	);
+	assert.ok(match, `no test asset for ${process.platform}/${process.arch}`);
+	return match;
+}
+
+function release(version: string, extra: Record<string, unknown> = {}): Response {
+	return new Response(
+		JSON.stringify({
+			tag_name: `v${version}`,
+			html_url: "https://example.com/release",
+			body: "Release notes",
+			assets: [
+				{
+					name: assetName(version),
+					size: 11,
+					browser_download_url: "https://example.com/package",
+					digest: "sha256:2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+				},
+			],
+			...extra,
+		}),
+		{ status: 200, headers: { "content-type": "application/json" } },
+	);
+}
+
+test("assetPattern matches the package names produced by the release workflow", () => {
+	assert.ok(assetPattern("1.2.3", "win32", "x64").test("AllWeaveBuild-1.2.3-windows-x64-setup.exe"));
+	assert.ok(
+		["AllWeaveBuild-1.2.3-linux-amd64.deb", "AllWeaveBuild-1.2.3-linux-x86_64.rpm"].some((name) =>
+			assetPattern("1.2.3", "linux", "x64").test(name),
+		),
+	);
+	assert.ok(
+		["AllWeaveBuild-1.2.3-linux-arm64.deb", "AllWeaveBuild-1.2.3-linux-aarch64.rpm"].some((name) =>
+			assetPattern("1.2.3", "linux", "arm64").test(name),
+		),
+	);
+});
+
+test("detects a newer GitHub release and selects this platform's asset", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "allweave-update-"));
+	const checker = new UpdateChecker({
+		directory,
+		currentVersion: "1.0.0",
+		fetchImpl: (async () => release(newerVersion())) as unknown as typeof fetch,
+	});
+	try {
+		const status = await checker.check();
+		assert.equal(status.available, true);
+		assert.equal(status.latestVersion, newerVersion());
+		assert.equal(status.downloadUrl, "https://example.com/release");
+		assert.equal(status.asset?.name, assetName(newerVersion()));
+		assert.equal(status.notes, "Release notes");
+	} finally {
+		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test("does not offer the running or an older version", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "allweave-update-"));
+	try {
+		const same = new UpdateChecker({
+			directory,
+			currentVersion: "2.0.0",
+			fetchImpl: (async () => release("2.0.0")) as unknown as typeof fetch,
+		});
+		assert.equal((await same.check()).available, false);
+		const older = new UpdateChecker({
+			directory,
+			currentVersion: "2.0.0",
+			fetchImpl: (async () => release("1.9.9")) as unknown as typeof fetch,
+		});
+		assert.equal((await older.check()).available, false);
+	} finally {
+		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test("reports API failures without throwing", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "allweave-update-"));
+	try {
+		const failing = new UpdateChecker({
+			directory,
+			currentVersion: "1.0.0",
+			fetchImpl: (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch,
+		});
+		const status = await failing.check();
+		assert.equal(status.available, false);
+		assert.match(status.message ?? "", /500/u);
+	} finally {
+		await rm(directory, { recursive: true, force: true });
+	}
+});
+
+test("downloads the installer and verifies its SHA-256", async () => {
+	const directory = await mkdtemp(join(tmpdir(), "allweave-update-"));
+	const body = Buffer.from("hello world");
+	const digest = createHash("sha256").update(body).digest("hex");
 	const server = createServer((_request, response) => {
-		response.statusCode = status;
-		response.setHeader("Content-Type", "application/json");
-		response.end(typeof body === "string" ? body : JSON.stringify(body));
+		response.setHeader("content-type", "application/octet-stream");
+		response.end(body);
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 	const address = server.address();
 	assert.ok(address && typeof address !== "string");
-	return {
-		url: `http://127.0.0.1:${address.port}/latest.json`,
-		close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-	};
-}
-
-function newerVersion(): string {
-	const [major, minor, patch] = KERNEL_VERSION.split(".").map(Number);
-	return `${major}.${minor}.${patch + 1}`;
-}
-
-test("reports no update when the manifest is not configured", async () => {
-	const status = await new UpdateChecker().check();
-	assert.equal(status.configured, false);
-	assert.equal(status.available, false);
-	assert.equal(status.currentVersion, KERNEL_VERSION);
-	assert.match(status.message ?? "未配置", /ALLWEAVE_UPDATE_MANIFEST_URL/u);
-});
-
-test("detects a newer version and keeps the download link", async () => {
-	const fixture = await manifestServer({
-		version: newerVersion(),
-		url: "https://example.com/download",
-		notes: "Fix things",
-	});
 	try {
-		const status = await new UpdateChecker({ manifestUrl: fixture.url }).check();
-		assert.equal(status.configured, true);
-		assert.equal(status.available, true);
-		assert.equal(status.latestVersion, newerVersion());
-		assert.equal(status.downloadUrl, "https://example.com/download");
-		assert.equal(status.notes, "Fix things");
+		const checker = new UpdateChecker({
+			directory,
+			currentVersion: "1.0.0",
+			fetchImpl: (async (input: string | URL | Request) => {
+				if (String(input).includes("/releases/latest")) {
+					return release(newerVersion(), {
+						assets: [
+							{
+								name: assetName(newerVersion()),
+								size: body.length,
+								browser_download_url: `http://127.0.0.1:${address.port}/package`,
+								digest: `sha256:${digest}`,
+							},
+						],
+					});
+				}
+				return new Response(body, { status: 200 });
+			}) as unknown as typeof fetch,
+		});
+		const status = await checker.download();
+		assert.equal(status.downloaded?.verified, true);
+		assert.equal(await readFile(status.downloaded!.path, "utf8"), "hello world");
 	} finally {
-		await fixture.close();
+		await new Promise<void>((resolve) => server.close(() => resolve()));
+		await rm(directory, { recursive: true, force: true });
 	}
-});
-
-test("does not offer an update for the running or an older version", async () => {
-	const same = await manifestServer({ version: KERNEL_VERSION });
-	const older = await manifestServer({ version: "0.1.0" });
-	try {
-		assert.equal((await new UpdateChecker({ manifestUrl: same.url }).check()).available, false);
-		assert.equal((await new UpdateChecker({ manifestUrl: older.url }).check()).available, false);
-	} finally {
-		await same.close();
-		await older.close();
-	}
-});
-
-test("reports a malformed manifest or a failing endpoint without throwing", async () => {
-	const malformed = await manifestServer({ version: "latest" });
-	const broken = await manifestServer({ message: "nope" }, 500);
-	try {
-		const bad = await new UpdateChecker({ manifestUrl: malformed.url }).check();
-		assert.equal(bad.available, false);
-		assert.match(bad.message ?? "", /version/u);
-
-		const failed = await new UpdateChecker({ manifestUrl: broken.url }).check();
-		assert.equal(failed.available, false);
-		assert.match(failed.message ?? "", /500/u);
-	} finally {
-		await malformed.close();
-		await broken.close();
-	}
-});
-
-test("caches the result until a forced check", async () => {
-	let calls = 0;
-	const fetchImpl = (async () => {
-		calls += 1;
-		return new Response(JSON.stringify({ version: newerVersion() }), { status: 200 });
-	}) as unknown as typeof fetch;
-	const checker = new UpdateChecker({ manifestUrl: "https://example.com/latest.json", fetchImpl });
-	await checker.check();
-	await checker.check();
-	assert.equal(calls, 1, "a repeated check uses the cached status");
-	await checker.check(true);
-	assert.equal(calls, 2, "force bypasses the cache");
 });

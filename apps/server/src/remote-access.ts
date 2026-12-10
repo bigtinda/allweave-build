@@ -25,6 +25,8 @@ export interface RemoteAccessOptions {
 	publicUrl?: string;
 	extraHosts?: string[];
 	extraOrigins?: string[];
+	/** Current public tunnel URL, when the OpenTunnel sidecar is connected. */
+	tunnelUrl?: () => string | undefined;
 }
 
 export interface RemoteRequest {
@@ -72,6 +74,11 @@ function randomSecret(bytes = 24): string {
 	return randomBytes(bytes).toString("base64url");
 }
 
+/** True for requests relayed by the tunnel listener; those are never trusted locals. */
+export function isTunnelRequest(request: RemoteRequest): boolean {
+	return headerValue(request, "x-allweave-tunnel") === "1";
+}
+
 /**
  * Opt-in remote access for the workbench.
  *
@@ -89,6 +96,7 @@ export class RemoteAccess {
 	private readonly extraHosts: string[];
 	private readonly extraOrigins: string[];
 	private readonly secret: string;
+	private readonly tunnelUrl: (() => string | undefined) | undefined;
 	private readonly codes = new Map<string, number>();
 
 	private constructor(options: {
@@ -100,6 +108,7 @@ export class RemoteAccess {
 		publicUrl?: string;
 		extraHosts: string[];
 		extraOrigins: string[];
+		tunnelUrl?: () => string | undefined;
 	}) {
 		this.enabled = options.enabled;
 		this.host = options.host;
@@ -109,6 +118,7 @@ export class RemoteAccess {
 		this.publicUrl = options.publicUrl;
 		this.extraHosts = options.extraHosts;
 		this.extraOrigins = options.extraOrigins;
+		this.tunnelUrl = options.tunnelUrl;
 	}
 
 	static async create(options: RemoteAccessOptions): Promise<RemoteAccess> {
@@ -117,17 +127,17 @@ export class RemoteAccess {
 		if (!enabled && !isLoopbackHost(host)) {
 			throw new Error("Set ALLWEAVE_REMOTE=1 before binding a non-loopback host");
 		}
-		let stored: StoredAccess | undefined;
-		if (enabled) stored = await loadOrCreate(options.directory, options.password);
+		const stored = await loadOrCreate(options.directory, options.password);
 		return new RemoteAccess({
 			enabled,
 			host,
 			port: options.port,
-			password: stored?.password ?? "",
-			secret: stored?.secret ?? "",
+			password: stored.password,
+			secret: stored.secret,
 			...(options.publicUrl ? { publicUrl: options.publicUrl.replace(/\/$/u, "") } : {}),
 			extraHosts: options.extraHosts ?? [],
 			extraOrigins: options.extraOrigins ?? [],
+			...(options.tunnelUrl ? { tunnelUrl: options.tunnelUrl } : {}),
 		});
 	}
 
@@ -143,8 +153,8 @@ export class RemoteAccess {
 	}
 
 	authorize(request: RemoteRequest): boolean {
-		if (!this.enabled) return true;
-		if (this.isTrustedLocal(request.ip ?? request.socket?.remoteAddress)) return true;
+		if (!this.enabled && !isTunnelRequest(request)) return true;
+		if (!isTunnelRequest(request) && this.isTrustedLocal(request.ip ?? request.socket?.remoteAddress)) return true;
 		return this.verifyBasic(request) || this.verifyCookie(request);
 	}
 
@@ -214,6 +224,8 @@ export class RemoteAccess {
 
 	urls(): string[] {
 		const urls: string[] = [];
+		const tunnel = this.tunnelUrl?.();
+		if (tunnel) urls.push(tunnel);
 		if (this.publicUrl) urls.push(this.publicUrl);
 		if (this.enabled) {
 			for (const entries of Object.values(networkInterfaces())) {
@@ -229,6 +241,14 @@ export class RemoteAccess {
 
 	allowedHosts(): string[] {
 		const hosts = new Set<string>([`127.0.0.1:${this.port}`, `localhost:${this.port}`, `[::1]:${this.port}`]);
+		const tunnel = this.tunnelUrl?.();
+		if (tunnel) {
+			try {
+				hosts.add(new URL(tunnel).host);
+			} catch {
+				// Ignore a malformed tunnel URL until the next status refresh.
+			}
+		}
 		if (this.enabled || this.publicUrl) {
 			for (const url of this.urls()) {
 				try {
@@ -244,6 +264,14 @@ export class RemoteAccess {
 
 	allowedOrigins(): string[] {
 		const origins = new Set<string>([`http://127.0.0.1:${this.port}`, `http://localhost:${this.port}`]);
+		const tunnel = this.tunnelUrl?.();
+		if (tunnel) {
+			try {
+				origins.add(new URL(tunnel).origin);
+			} catch {
+				// Ignore a malformed tunnel URL until the next status refresh.
+			}
+		}
 		if (this.enabled || this.publicUrl) {
 			if (this.publicUrl) origins.add(this.publicUrl);
 			for (const host of this.allowedHosts()) {
@@ -263,16 +291,19 @@ export class RemoteAccess {
 			username: USERNAME,
 			urls: this.urls(),
 			...(this.publicUrl ? { publicUrl: this.publicUrl } : {}),
-			...(local && this.enabled ? { password: this.password } : {}),
+			...(local && (this.enabled || this.tunnelUrl?.()) ? { password: this.password } : {}),
 		};
 	}
 
 	pairingBase(): string {
+		const tunnel = this.tunnelUrl?.();
+		if (tunnel) return tunnel;
 		if (this.publicUrl) return this.publicUrl;
 		return this.urls().find((url) => !url.includes("127.0.0.1")) ?? this.urls()[0] ?? `http://127.0.0.1:${this.port}`;
 	}
 
 	isSecureRequest(request: RemoteRequest): boolean {
+		if (isTunnelRequest(request)) return true;
 		const forwarded = headerValue(request, "x-forwarded-proto");
 		return request.protocol === "https" || forwarded === "https";
 	}

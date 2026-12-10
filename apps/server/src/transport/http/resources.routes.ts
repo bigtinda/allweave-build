@@ -23,6 +23,8 @@ export function registerResourceRoutes(options: ResourceRoutesOptions): void {
 		const { force } = z.object({ force: z.coerce.boolean().default(false) }).parse(request.query);
 		return update.check(force);
 	});
+	app.post("/api/update/download", async () => update.download());
+	app.post("/api/update/open", async () => update.open());
 	app.get("/api/storage", async () => storage.summary());
 	app.post("/api/storage/compact", async () => storage.compact());
 	app.get("/api/storage/backups", async () => ({ backups: await storage.backups() }));

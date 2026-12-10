@@ -50,5 +50,7 @@ Dependabot 只负责提出升级 PR，不替项目决定发布时间。主版本
 | 二维码扫描 | `@capacitor/barcode-scanner` | Dependabot + Android APK |
 | 二维码生成 | `qrcode` | Dependabot |
 | Browser Use（可选 MCP） | `browser-use`（uvx 启动） | Dependabot + `browser-upstream` |
-| Lightpanda（可选抓取） | `lightpanda` 二进制 | `browser-upstream` |
+| Lightpanda（内置抓取） | `lightpanda` 二进制 | `browser-upstream` |
+| 远程隧道 | `@opentunnel/client` / OpenTunnel | Dependabot + `browser-upstream` |
+| Linux 打包 | nfpm（构建时） | 固定版本与 SHA-256，手动升级 |
 | 安装包 | NSIS（Windows）、tar.gz（Linux） | 发布工作流 |

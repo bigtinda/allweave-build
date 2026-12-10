@@ -116,12 +116,12 @@
 				<article class="feature">
 					<span class="feature__index">06</span>
 					<h3>三端发布</h3>
-					<p>Windows 安装包、Linux 便携包和 Android 调试 APK 由同一个 GitHub Actions 工作流构建并发布。</p>
+					<p>Windows 安装包、Linux deb/rpm 和 Android 调试 APK 由同一个 GitHub Actions 工作流构建并发布。</p>
 				</article>
 				<article class="feature">
 					<span class="feature__index">07</span>
 					<h3>可选浏览器后端</h3>
-					<p>默认用本机 Edge/Chrome 驱动可视化浏览；设置页可写入 Browser Use MCP 预设，也可用自行安装的 Lightpanda 做轻量 Markdown 抓取。</p>
+					<p>默认用本机 Edge/Chrome 驱动可视化浏览；安装包内置 Lightpanda 无头抓取，并可在设置页写入 Browser Use MCP 预设。</p>
 				</article>
 			</section>
 
@@ -149,11 +149,12 @@
 					<article class="platform">
 						<div class="platform__icon" aria-hidden="true">Lx</div>
 						<h3>Linux</h3>
-						<p class="platform__req">Linux x64 · 便携包</p>
+						<p class="platform__req">Linux x64 · deb / rpm</p>
 						<p class="platform__name" data-asset="linux">正在读取…</p>
 						<p class="platform__meta" data-meta="linux">—</p>
 						<div class="platform__actions">
-							<a class="button" data-download="linux" href="https://github.com/bigtinda/allweave-build/releases/latest">下载 tar.gz</a>
+							<a class="button" data-download="linux" href="https://github.com/bigtinda/allweave-build/releases/latest">下载 .deb</a>
+							<a class="button" data-download="linux-rpm" href="https://github.com/bigtinda/allweave-build/releases/latest">下载 .rpm</a>
 							<a class="link" data-sha-link="linux" href="https://github.com/bigtinda/allweave-build/releases/latest" rel="noreferrer">SHA-256</a>
 						</div>
 						<p class="platform__sha" data-sha="linux">—</p>
@@ -195,9 +196,9 @@
 					<article>
 						<h3>Linux</h3>
 						<ol class="steps">
-							<li>下载 <code>*-linux-x64.tar.gz</code> 并解压。</li>
-							<li>运行 <code>./AllWeaveBuild</code> 或 <code>./shell/AllWeaveBuild</code>。</li>
-							<li>如果系统限制了 Electron sandbox，按发行版说明启用用户命名空间，或使用 <code>--no-sandbox</code> 启动。</li>
+							<li>Debian/Ubuntu 下载 <code>*.deb</code>，Fedora/RHEL 下载 <code>*.rpm</code>。</li>
+							<li>用系统包管理器安装：<code>sudo apt install ./AllWeaveBuild-*.deb</code> 或 <code>sudo dnf install ./AllWeaveBuild-*.rpm</code>。</li>
+							<li>从应用菜单启动 Build，或在终端运行 <code>allweave-build</code>。</li>
 						</ol>
 					</article>
 					<article>
@@ -295,7 +296,7 @@ ALLWEAVE_REMOTE_PASSWORD=&lt;自定义密码&gt;</pre>
 				</details>
 				<details>
 					<summary>Linux 包支持哪些发行版？</summary>
-					<p>便携 tar.gz 面向 x64 Linux，包含 Electron 运行时。具体沙箱、输入法和桌面集成取决于发行版，遇到问题请提交 issue。</p>
+					<p>提供 deb 和 rpm 两种 x64 包，安装到 <code>/opt/allweave-build</code>，用户数据在 <code>~/.local/share/allweave-build</code>。具体输入法和桌面集成取决于发行版，遇到问题请提交 issue。</p>
 				</details>
 			</section>
 		</main>

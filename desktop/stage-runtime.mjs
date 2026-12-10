@@ -303,6 +303,19 @@ async function main() {
 		const launcher = join(staging, "AllWeaveBuild");
 		await writeFile(launcher, '#!/bin/sh\nexec "$(dirname "$0")/shell/AllWeaveBuild" "$@"\n');
 		await chmod(launcher, 0o755);
+		const vendor = join(staging, "vendor", "lightpanda");
+		run(process.execPath, [
+			join(ROOT, "scripts", "fetch-lightpanda.mjs"),
+			"--platform",
+			"linux",
+			"--arch",
+			"x64",
+			"--out",
+			vendor,
+		]);
+		await cp(join(ROOT, "tools", "lightpanda", "VERSION"), join(vendor, "VERSION"));
+		await cp(join(ROOT, "tools", "lightpanda", "NOTICE.txt"), join(vendor, "NOTICE.txt"));
+		await cp(join(ROOT, "tools", "lightpanda", "LICENSE-AGPL-3.0.txt"), join(vendor, "LICENSE-AGPL-3.0.txt"));
 		const archive = join(output, `AllWeaveBuild-${version}-linux-x64.tar.gz`);
 		run("tar", ["-czf", archive, "--transform", `s,^,AllWeaveBuild-${version}/,`, "-C", staging, "."]);
 		const hash = fileSha256(archive);

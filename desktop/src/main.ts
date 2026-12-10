@@ -10,8 +10,10 @@ let backend: ChildProcess | undefined;
 let port = 0;
 let quitting = false;
 const token = randomBytes(32).toString("hex");
-const root = app.isPackaged ? dirname(dirname(process.execPath)) : resolve(app.getAppPath(), "../../..");
-const runtime = app.isPackaged ? join(root, "runtime") : root;
+const installRoot = app.isPackaged ? dirname(dirname(process.execPath)) : resolve(app.getAppPath(), "../../..");
+// Installed packages keep the runtime in /opt and user data in XDG_DATA_HOME.
+const root = process.env.ALLWEAVE_HOME ? resolve(process.env.ALLWEAVE_HOME) : installRoot;
+const runtime = app.isPackaged ? join(installRoot, "runtime") : installRoot;
 const data = join(root, "data");
 try {
 	mkdirSync(join(data, "webview"), { recursive: true });
@@ -48,7 +50,8 @@ async function start(): Promise<void> {
 		catch { await copyFile(process.execPath, node); }
 	}
 	const log = createWriteStream(join(data, "desktop-server.log"));
-	backend = spawn(node, ["--import", "./scripts/source-resolver.ts", "./apps/server/src/main.ts"], { cwd: runtime, windowsHide: true, detached: process.platform !== "win32", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ALLWEAVE_DESKTOP: "1", ALLWEAVE_PORT: String(port), ALLWEAVE_SHUTDOWN_TOKEN: token, ALLWEAVE_DATA_DIR: data, ALLWEAVE_AGENT_DIR: join(data, "agent"), ALLWEAVE_ROOTS: roots.join(delimiter), PATH: `${dirname(node)}${delimiter}${runtime}${delimiter}${process.env.PATH ?? ""}` }, stdio: ["ignore", "pipe", "pipe"] });
+	backend = spawn(node, ["--import", "./scripts/source-resolver.ts", "./apps/server/src/main.ts"], { cwd: runtime, windowsHide: true, detached: process.platform !== "win32", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ALLWEAVE_DESKTOP: "1", ALLWEAVE_PORT: String(port), ALLWEAVE_SHUTDOWN_TOKEN: token, ALLWEAVE_DATA_DIR: data, ALLWEAVE_AGENT_DIR: join(data, "agent"),
+					ALLWEAVE_APP_VERSION: app.getVersion(), ALLWEAVE_ROOTS: roots.join(delimiter), PATH: `${dirname(node)}${delimiter}${runtime}${delimiter}${process.env.PATH ?? ""}` }, stdio: ["ignore", "pipe", "pipe"] });
 	backend.stdout?.pipe(log); backend.stderr?.pipe(log, { end: false });
 	let startupError: Error | undefined;
 	backend.once("error", (error) => { startupError = error; });

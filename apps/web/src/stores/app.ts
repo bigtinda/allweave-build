@@ -13,6 +13,7 @@ export type SettingsSection =
 	| "mcp"
 	| "remote"
 	| "connect"
+	| "update"
 	| "storage"
 	| "usage";
 

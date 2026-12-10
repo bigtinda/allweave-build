@@ -405,8 +405,8 @@ test(
 				// Keep later sessions in this test from spawning the optional uvx server.
 				await rm(configFile, { force: true });
 			});
-			await t.test("lightpanda status is reported without the optional binary", async () => {
-				const status = await request("GET", "/api/browser/lightpanda");
+			await t.test("headless fetch status is reported", async () => {
+				const status = await request("GET", "/api/browser/headless");
 				assert.equal(status.statusCode, 200, status.body);
 				assert.equal(typeof status.json<{ available: boolean }>().available, "boolean");
 			});

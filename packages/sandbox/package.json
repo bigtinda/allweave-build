@@ -50,10 +50,10 @@
 		"node": ">=22.19.0"
 	},
 	"dependencies": {
-		"quickjs-wasi": "3.6.2"
+		"quickjs-wasi": "3.7.1"
 	},
 	"devDependencies": {
-		"shx": "0.3.4",
-		"vitest": "4.1.11"
+		"shx": "0.4.0",
+		"vitest": "5.1.2"
 	}
 }

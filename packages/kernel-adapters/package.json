@@ -17,7 +17,7 @@
 		"@allweave/protocol": "^1.2.1",
 		"@allweave/sandbox": "^1.2.1",
 		"@modelcontextprotocol/client": "2.4.0",
-		"typebox": "1.3.27"
+		"typebox": "1.4.8"
 	},
 	"engines": {
 		"node": ">=22.19.0"

@@ -40,15 +40,15 @@
 		"benchmark:kernel": "node --import ./scripts/source-resolver.ts scripts/benchmark-kernel.mjs"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.3.5",
-		"@electron/packager": "20.3.0",
-		"@types/node": "22.19.19",
-		"electron": "45.2.1",
+		"@biomejs/biome": "2.6.10",
+		"@electron/packager": "20.3.1",
+		"@types/node": "26.6.11",
+		"electron": "45.6.1",
 		"esbuild": "0.28.2",
 		"husky": "9.1.7",
-		"pnpm": "11.15.1",
+		"pnpm": "12.27.0",
 		"typescript": "7.0.2",
-		"yaml": "2.9.0"
+		"yaml": "2.9.1"
 	},
 	"engines": {
 		"node": ">=22.19.0"

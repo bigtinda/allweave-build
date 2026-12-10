@@ -300,6 +300,7 @@ async function main() {
 	const version = JSON.parse(await readFile(join(DESKTOP, "desktop.json"), "utf8")).version;
 	await writeFile(join(staging, "version.txt"), `${version}\n`);
 	if (platform === "linux") {
+		await cp(join(DESKTOP, "icons", "icon-256.png"), join(staging, "shell", "icon.png"));
 		const launcher = join(staging, "AllWeaveBuild");
 		await writeFile(launcher, '#!/bin/sh\nexec "$(dirname "$0")/shell/AllWeaveBuild" "$@"\n');
 		await chmod(launcher, 0o755);

@@ -55,6 +55,7 @@ Icon=allweave-build
 Terminal=false
 Categories=Development;IDE;
 Keywords=ai;agent;code;editor;
+StartupWMClass=AllWeaveBuild
 StartupNotify=true
 `,
 );

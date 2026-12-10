@@ -15,6 +15,8 @@ const installRoot = app.isPackaged ? dirname(dirname(process.execPath)) : resolv
 const root = process.env.ALLWEAVE_HOME ? resolve(process.env.ALLWEAVE_HOME) : installRoot;
 const runtime = app.isPackaged ? join(installRoot, "runtime") : installRoot;
 const data = join(root, "data");
+// Linux has no embedded executable icon; the window and taskbar use this file.
+const windowIcon = join(dirname(process.execPath), "icon.png");
 try {
 	mkdirSync(join(data, "webview"), { recursive: true });
 	app.setPath("userData", join(data, "webview"));
@@ -85,7 +87,7 @@ async function start(): Promise<void> {
 		const target = new URL(value.url);
 		if (target.protocol !== "http:" && target.protocol !== "https:") throw new Error("Remote address must use http or https");
 		target.pathname = target.pathname.replace(/\/+$/u, "");
-		const remote = new BrowserWindow({ title: "Build · 远程主机", width: 1440, height: 960, minWidth: 900, minHeight: 640, frame: true, show: false, webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } });
+		const remote = new BrowserWindow({ title: "Build · 远程主机", width: 1440, height: 960, minWidth: 900, minHeight: 640, frame: true, show: false, ...(app.isPackaged ? { icon: windowIcon } : {}), webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true } });
 		remote.once("ready-to-show", () => remote.show());
 		remote.webContents.setWindowOpenHandler(({ url }) => { if (/^https?:\/\//u.test(url)) void shell.openExternal(url); return { action: "deny" }; });
 		remote.webContents.on("will-navigate", (navigationEvent, url) => { try { if (new URL(url).origin !== target.origin) { navigationEvent.preventDefault(); void shell.openExternal(url); } } catch { navigationEvent.preventDefault(); } });

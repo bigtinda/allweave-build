@@ -164,7 +164,10 @@ jobs:
           code=$(node -e "const p='$version'.split('.').map(Number); console.log(p[0]*10000+p[1]*100+p[2])")
           export ALLWEAVE_VERSION_CODE="$code"
           cd android
-          ./gradlew assembleDebug --no-daemon
+          if ! ./gradlew assembleDebug --no-daemon; then
+            echo "First Gradle attempt failed; retrying once for transient Maven failures." >&2
+            ./gradlew assembleDebug --no-daemon
+          fi
           mkdir -p ../../../desktop/dist
           cp app/build/outputs/apk/debug/app-debug.apk "../../../desktop/dist/AllWeaveBuild-$version-android-debug.apk"
           cd ../../../desktop/dist

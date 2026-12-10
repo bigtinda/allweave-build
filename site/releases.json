@@ -1,49 +1,49 @@
 {
-  "tag_name": "v2.1.14",
-  "published_at": "2026-12-09T12:15:57Z",
-  "html_url": "https://github.com/bigtinda/allweave-build/releases/tag/v2.1.14",
+  "tag_name": "v2.1.17",
+  "published_at": "2026-12-10T04:46:09Z",
+  "html_url": "https://github.com/bigtinda/allweave-build/releases/tag/v2.1.17",
   "assets": [
     {
-      "name": "AllWeaveBuild-2.1.14-android-debug.apk",
-      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.14/AllWeaveBuild-2.1.14-android-debug.apk",
-      "size": 4524716,
-      "digest": "sha256:3f39bc2525d32a644e0e2605657f09f4819ae5fe2d8df91039fa93185ad13add",
-      "updated_at": "2026-12-09T12:15:06Z"
+      "name": "AllWeaveBuild-2.1.17-android-debug.apk",
+      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.17/AllWeaveBuild-2.1.17-android-debug.apk",
+      "size": 42017009,
+      "digest": "sha256:1e5cf7aa25e6148d36fbd093bba2110f9466c56d88229a9a845a99ce15153314",
+      "updated_at": "2026-12-10T04:46:06Z"
     },
     {
-      "name": "AllWeaveBuild-2.1.14-android-debug.apk.sha256",
-      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.14/AllWeaveBuild-2.1.14-android-debug.apk.sha256",
+      "name": "AllWeaveBuild-2.1.17-android-debug.apk.sha256",
+      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.17/AllWeaveBuild-2.1.17-android-debug.apk.sha256",
       "size": 105,
-      "digest": "sha256:73e9f63ecd8042c77092f8599d18b7d5bd7d47deb868c2f3afaa21c91d144a03",
-      "updated_at": "2026-12-09T12:15:04Z"
+      "digest": "sha256:2cb524a82a9b9e8f4b884285b7a32909c4a6ecd26fe2ac3c959e66cd8a344e74",
+      "updated_at": "2026-12-10T04:46:03Z"
     },
     {
-      "name": "AllWeaveBuild-2.1.14-linux-x64.tar.gz",
-      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.14/AllWeaveBuild-2.1.14-linux-x64.tar.gz",
-      "size": 152302641,
-      "digest": "sha256:c1785331251069bb6521c9853dc3ca1d31bf1f10539d7e1ea0b548c9bfcb0207",
-      "updated_at": "2026-12-09T12:15:45Z"
+      "name": "AllWeaveBuild-2.1.17-linux-x64.tar.gz",
+      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.17/AllWeaveBuild-2.1.17-linux-x64.tar.gz",
+      "size": 152579651,
+      "digest": "sha256:b86c53597183e2e079a668ce0b84816ae5709b8a003723365d0ae4807539f873",
+      "updated_at": "2026-12-10T04:46:09Z"
     },
     {
-      "name": "AllWeaveBuild-2.1.14-linux-x64.tar.gz.sha256",
-      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.14/AllWeaveBuild-2.1.14-linux-x64.tar.gz.sha256",
+      "name": "AllWeaveBuild-2.1.17-linux-x64.tar.gz.sha256",
+      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.17/AllWeaveBuild-2.1.17-linux-x64.tar.gz.sha256",
       "size": 104,
-      "digest": "sha256:5ee4478ad3138888a10d4354b2502f3e7a1f6ae785bd1bf0e5a969a129c9dcf9",
-      "updated_at": "2026-12-09T12:15:06Z"
+      "digest": "sha256:49d575b5e63cfbd68d4dae6092002dd9be57293aa7c771c3940d2fe920e653ca",
+      "updated_at": "2026-12-10T04:46:03Z"
     },
     {
-      "name": "AllWeaveBuild-2.1.14-windows-x64-setup.exe",
-      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.14/AllWeaveBuild-2.1.14-windows-x64-setup.exe",
-      "size": 129257581,
-      "digest": "sha256:7c2d42b736142cc92bd46b9fd45883e3f9cadec65d3cae22b5455d3b3645b0e0",
-      "updated_at": "2026-12-09T12:15:56Z"
+      "name": "AllWeaveBuild-2.1.17-windows-x64-setup.exe",
+      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.17/AllWeaveBuild-2.1.17-windows-x64-setup.exe",
+      "size": 129206054,
+      "digest": "sha256:52026e160124554ada5281dbd18327a38e9c6762194e0e71170d3e99af93d5cb",
+      "updated_at": "2026-12-10T04:46:09Z"
     },
     {
-      "name": "AllWeaveBuild-2.1.14-windows-x64-setup.exe.sha256",
-      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.14/AllWeaveBuild-2.1.14-windows-x64-setup.exe.sha256",
+      "name": "AllWeaveBuild-2.1.17-windows-x64-setup.exe.sha256",
+      "browser_download_url": "https://github.com/bigtinda/allweave-build/releases/download/v2.1.17/AllWeaveBuild-2.1.17-windows-x64-setup.exe.sha256",
       "size": 109,
-      "digest": "sha256:7a3ec1268d1b2f21108f0ef3bb7aa7b191216c256434d6282de26e5b1304089f",
-      "updated_at": "2026-12-09T12:15:04Z"
+      "digest": "sha256:c4e676bcb847627d8861f10c113a1fe35a05d82219f11691709fe0132cc90122",
+      "updated_at": "2026-12-10T04:46:04Z"
     }
   ]
 }

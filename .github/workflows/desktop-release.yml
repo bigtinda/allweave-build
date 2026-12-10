@@ -205,6 +205,27 @@ jobs:
           merge-multiple: true
       - name: List assets
         run: ls -lh release-assets
+      - name: Checksums and signatures
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.ALLWEAVE_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.ALLWEAVE_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          cd release-assets
+          files=$(ls | grep -v -E '\.sha256$|^SHA256SUMS' || true)
+          sha256sum $files > SHA256SUMS
+          if [ -z "${GPG_PRIVATE_KEY:-}" ]; then
+            echo "ALLWEAVE_GPG_PRIVATE_KEY is not configured; publishing unsigned assets with checksums only." >&2
+            exit 0
+          fi
+          printf '%s' "$GPG_PRIVATE_KEY" | base64 -d | gpg --batch --import
+          for file in $files; do
+            gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+              --armor --detach-sign --output "$file.asc" "$file"
+          done
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+            --armor --detach-sign --output SHA256SUMS.asc SHA256SUMS
+          ls -l SHA256SUMS SHA256SUMS.asc
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

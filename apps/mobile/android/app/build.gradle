@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-def allweaveVersion = System.getenv("ALLWEAVE_VERSION") ?: "2.1.16"
-def allweaveVersionCode = (System.getenv("ALLWEAVE_VERSION_CODE") ?: "20116").toInteger()
+def allweaveVersion = System.getenv("ALLWEAVE_VERSION") ?: "2.1.17"
+def allweaveVersionCode = (System.getenv("ALLWEAVE_VERSION_CODE") ?: "20117").toInteger()
 def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
 def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion

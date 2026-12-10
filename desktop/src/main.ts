@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { createWriteStream, existsSync, mkdirSync } from "node:fs";
 import { copyFile, link, mkdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
+import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 
@@ -14,16 +15,18 @@ const installRoot = app.isPackaged ? dirname(dirname(process.execPath)) : resolv
 // Installed packages keep the runtime in /opt and user data in XDG_DATA_HOME.
 const root = process.env.ALLWEAVE_HOME ? resolve(process.env.ALLWEAVE_HOME) : installRoot;
 const runtime = app.isPackaged ? join(installRoot, "runtime") : installRoot;
-const data = join(root, "data");
+let data = join(root, "data");
 // Linux has no embedded executable icon; the window and taskbar use this file.
 const windowIcon = join(dirname(process.execPath), "icon.png");
 try {
 	mkdirSync(join(data, "webview"), { recursive: true });
-	app.setPath("userData", join(data, "webview"));
-} catch (error) {
-	dialog.showErrorBox("Build 启动失败", error instanceof Error ? error.message : String(error));
-	app.exit(1);
+} catch {
+	// A system package keeps the binary under /opt; fall back to the user's data dir.
+	const base = process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
+	data = join(base, "allweave-build", "data");
+	mkdirSync(join(data, "webview"), { recursive: true });
 }
+app.setPath("userData", join(data, "webview"));
 async function freePort(): Promise<number> {
 	return new Promise((resolvePort, reject) => { const server = createServer(); server.once("error", reject); server.listen(0, "127.0.0.1", () => { const address = server.address(); if (!address || typeof address === "string") return reject(new Error("No local port")); server.close(() => resolvePort(address.port)); }); });
 }

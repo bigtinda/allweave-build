@@ -50,8 +50,8 @@ Type=Application
 Name=Build
 GenericName=AI 编程工作台
 Comment=AllWeave Build 本地优先的 AI 编程工作台
-Exec=/opt/allweave-build/AllWeaveBuild %U
-Icon=allweave-build
+Exec=/usr/bin/allweave-build %U
+Icon=/usr/share/pixmaps/allweave-build.png
 Terminal=false
 Categories=Development;IDE;
 Keywords=ai;agent;code;editor;
@@ -60,9 +60,14 @@ StartupNotify=true
 `,
 );
 const postinstall = join(work, "postinstall.sh");
-await writeFile(postinstall, "#!/bin/sh\nupdate-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true\n", {
-	mode: 0o755,
-});
+await writeFile(
+	postinstall,
+	`#!/bin/sh
+update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
+gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+`,
+	{ mode: 0o755 },
+);
 
 const config = join(work, "nfpm.yaml");
 await writeFile(
@@ -91,6 +96,8 @@ contents:
     dst: /usr/share/applications/allweave-build.desktop
   - src: ${icon}
     dst: /usr/share/icons/hicolor/256x256/apps/allweave-build.png
+  - src: ${icon}
+    dst: /usr/share/pixmaps/allweave-build.png
 scripts:
   postinstall: ${postinstall}
 `,

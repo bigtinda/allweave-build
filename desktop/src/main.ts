@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { createWriteStream, existsSync, mkdirSync } from "node:fs";
-import { copyFile, link, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { copyFile, link, mkdir, readFile, realpath, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
@@ -42,12 +42,21 @@ async function start(): Promise<void> {
 	const roots = await Promise.all((await readFile(config, "utf8")).replace(/^\uFEFF/u, "").split(/\r?\n/u).map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).map((path) => { if (path.includes(delimiter)) throw new Error("Workspace path contains a path-list separator"); return realpath(isAbsolute(path) ? path : join(root, path)); }));
 	port = await freePort();
 	// Give npm and tool subprocesses a real node.exe on PATH without storing a second runtime.
-	const node = app.isPackaged
-		? join(dirname(process.execPath), process.platform === "win32" ? "node.exe" : "node")
-		: process.execPath;
+	const nodeName = process.platform === "win32" ? "node.exe" : "node";
+	let node = app.isPackaged ? join(dirname(process.execPath), nodeName) : process.execPath;
 	if (app.isPackaged && !existsSync(node)) {
-		try { await link(process.execPath, node); }
-		catch { await copyFile(process.execPath, node); }
+		try {
+			await link(process.execPath, node);
+		} catch {
+			// System packages install under /opt, which the user cannot write.
+			// Keep the runtime executable name on a user-writable PATH instead.
+			const bin = join(root, "bin");
+			await mkdir(bin, { recursive: true });
+			const fallback = join(bin, nodeName);
+			try { await symlink(process.execPath, fallback); }
+			catch { await copyFile(process.execPath, fallback); }
+			node = fallback;
+		}
 	}
 	const log = createWriteStream(join(data, "desktop-server.log"));
 	backend = spawn(node, ["--import", "./scripts/source-resolver.ts", "./apps/server/src/main.ts"], { cwd: runtime, windowsHide: true, detached: process.platform !== "win32", env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", ALLWEAVE_DESKTOP: "1", ALLWEAVE_PORT: String(port), ALLWEAVE_SHUTDOWN_TOKEN: token, ALLWEAVE_DATA_DIR: data, ALLWEAVE_AGENT_DIR: join(data, "agent"),

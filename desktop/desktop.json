@@ -2,6 +2,6 @@
 	"name": "allweave-build",
 	"author": "Build contributors",
 	"productName": "Build",
-	"version": "2.1.20",
+	"version": "2.1.21",
 	"main": "main.cjs"
 }

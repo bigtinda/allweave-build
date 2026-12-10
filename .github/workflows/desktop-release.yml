@@ -218,6 +218,10 @@ jobs:
             echo "ALLWEAVE_GPG_PRIVATE_KEY is not configured; publishing unsigned assets with checksums only." >&2
             exit 0
           fi
+          if [ "${#GPG_PASSPHRASE}" -gt 200 ]; then
+            echo "ALLWEAVE_GPG_PASSPHRASE looks wrong (length ${#GPG_PASSPHRASE}); it must be the key passphrase, not the private key." >&2
+            exit 1
+          fi
           printf '%s' "$GPG_PRIVATE_KEY" | base64 -d | gpg --batch --import
           for file in $files; do
             gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
